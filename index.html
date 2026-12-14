@@ -150,7 +150,8 @@ const html2t=d=>d.replace(/<a [^>]*href="([^"]+)"[^>]*>/gi,' $1 ').replace(/<sty
 function gBody(p){let pl='',ht='';(function walk(x){if(!x)return;if(x.mimeType==='text/plain'&&x.body&&x.body.data)pl+=b64u(x.body.data)+'\n';else if(x.mimeType==='text/html'&&x.body&&x.body.data)ht+=html2t(b64u(x.body.data))+'\n';(x.parts||[]).forEach(walk)})(p);return pl+'\n'+ht}
 function gQuery(g){let term='';try{if(safeUrl(g.link))term=new URL(g.link).hostname.replace(/^www\./,'').split('.')[0]}catch(e){}if(!term)term=(g.titel||'').split(/\s+/)[0]||'';
   return term}
-let gRes=null,gErr='',gBusy=false,gNext='',gOnly=true,gTerm='',gPrev=null;
+let gRes=null,gErr='',gBusy=false,gNext='',gOnly=true,gTerm='',gPrev=null,gQ='',gNote='';
+const GBROWSE='-in:spam -in:trash';
 function needGmail(gid){
   if(!CFG.googleClientId){gErr='Google ist noch nicht eingerichtet (config.js).';dlgGmail(gid);return true}
   if(tokOk()&&hasGmail())return false;
@@ -165,11 +166,12 @@ async function gList(q,page){
   return {items,next:l.nextPageToken||''};
 }
 const gErrTxt=e=>e.message==='apioff'?'Die Gmail API ist im Google-Projekt noch nicht aktiviert.':e.message==='403'?'Kein Gmail-Zugriff. Bitte über „Neu anmelden“ erlauben.':e.message==='401'?'Anmeldung abgelaufen – bitte neu anmelden.':'Gmail nicht erreichbar ('+e.message+').';
-async function gSearch(gid,term,more){
-  if(!more){gTerm=term;gRes=null;gNext='';gPrev=null}
+async function gSearch(gid,term,more,browse){
+  if(!more){gTerm=browse?'':term;gRes=null;gNext='';gPrev=null;gNote='';gQ=browse?GBROWSE:gq(gTerm,gOnly)}
   gBusy=true;gErr='';dlgGmail(gid);
-  try{let r=await gList(gq(gTerm,gOnly),more?gNext:'');
-    if(!more&&!r.items.length&&gOnly&&gTerm){gOnly=false;r=await gList(gq(gTerm,false),'')}
+  try{let r=await gList(gQ,more?gNext:'');
+    if(!more&&!r.items.length&&gOnly&&gTerm){gOnly=false;gQ=gq(gTerm,false);r=await gList(gQ,'')}
+    if(!more&&!r.items.length){gNote=(gTerm?'Für „'+gTerm+'“ nichts gefunden. ':'Nichts gefunden. ')+'Hier Ihre neuesten Mails zum Durchblättern:';gQ=GBROWSE;r=await gList(gQ,'')}
     gRes=(more&&gRes?gRes:[]).concat(r.items);gNext=r.next;
   }catch(e){gErr=gErrTxt(e)}
   gBusy=false;dlgGmail(gid);
@@ -194,7 +196,9 @@ function dlgGmail(gid){
   <form id="gform" class="f" style="margin:0"><input id="gq" type="search" enterkeyhint="search" value="${esc(gTerm)}" placeholder="Suchbegriff, z. B. amazon oder Buch" style="flex:1;min-width:150px"><button class="b" type="submit">Suchen</button></form>
   <label style="flex-direction:row;align-items:center;gap:6px;margin:6px 0;font-size:14px;color:var(--tx)"><input type="checkbox" id="gonly"${gOnly?' checked':''}>Nur Bestell- und Versandmails (letzte 6 Monate)</label>
   ${gErr?`<div style="color:var(--rot);margin:6px 0">${esc(gErr)}</div><div class="f"><button class="o" data-act="grelogin" data-v="${G}">Neu anmelden</button></div>`:''}
-  ${gRes?(gRes.length?gRes.map(x=>`<div class="row" data-act="gopen" data-v="${esc(x.id)}" data-g="${G}"><div class="grow"><div style="font-weight:500">${esc(x.subj)}</div><div class="mu">${esc(x.from)}${x.date?' · '+new Date(x.date).toLocaleDateString('de-DE'):''}</div><div class="mu" style="overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(x.snip)}</div></div></div>`).join(''):`<div class="mu">Keine Mail gefunden.${gOnly?' Tipp: Häkchen „Nur Bestell- und Versandmails“ entfernen.':''}</div>`):''}
+  <div class="f" style="margin:0 0 6px"><button class="o sm" data-act="gbrowse" data-v="${G}">📥 Alle Mails durchblättern</button></div>
+  ${gNote?`<div style="margin:6px 0;color:var(--tx)">${esc(gNote)}</div>`:''}
+  ${gRes?(gRes.length?gRes.map(x=>`<div class="row" data-act="gopen" data-v="${esc(x.id)}" data-g="${G}"><div class="grow"><div style="font-weight:500">${esc(x.subj)}</div><div class="mu">${esc(x.from)}${x.date?' · '+new Date(x.date).toLocaleDateString('de-DE'):''}</div><div class="mu" style="overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(x.snip)}</div></div></div>`).join(''):'<div class="mu">Ihr Postfach ist leer.</div>'):''}
   ${gBusy?'<div class="mu" style="margin:8px 0">Lade …</div>':gNext?`<button class="o" data-act="gmore" data-v="${G}" style="margin-top:8px">Weitere Mails laden</button>`:''}
   <div class="f" style="justify-content:space-between;margin-top:10px"><span class="mu">Mail antippen = ansehen</span><button class="o" data-act="gback" data-v="${G}">Zurück</button></div>`);
   const f=$('#gform');if(f)f.addEventListener('submit',e=>{e.preventDefault();const q=$('#gq');if(q)q.blur();gSearch(gid,($('#gq')||{}).value.trim())});
@@ -227,7 +231,7 @@ function shareIn(){
   openDlg('Mail zuordnen',`<div class="mu" style="margin-bottom:8px">Zu welchem Geschenk gehört diese Mail?</div>${gs.map(g=>`<div class="row" data-act="pickmail" data-v="${esc(g.id)}"><div class="grow"><div>${esc(gInfo(g))}</div><div class="mu">${esc(((S.anlaesse[anl(g)]||{}).name||'')+' · '+STAT[g.status])}</div></div></div>`).join('')||'<div class="mu">Noch kein Geschenk angelegt, das Sie besorgen. Bitte zuerst eins anlegen.</div>'}
   <div class="f" style="justify-content:flex-end;margin-top:10px"><button class="o" data-act="close">Abbrechen</button></div>`);
 }
-const VER='2.2';
+const VER='2.3';
 function initStore(){
   {const v=document.getElementById('ver');if(v)v.textContent='v'+VER+' · '+(STANDALONE?'App':'Browser')}
   tokenFromHash();
@@ -249,7 +253,7 @@ function dlgSett(msg){
   <div class="f">${tokOk()?'<button class="o" data-act="syncnow">Jetzt synchronisieren</button><button class="d" data-act="glogout">Abmelden</button>':'<button class="b" data-act="glogin">Mit Google anmelden</button>'}</div>`:''}
   ${msg||authMsg?`<div style="color:var(--rot)">${esc(msg||authMsg)}</div>`:''}
   <div class="mu" style="margin-top:12px">Bei Google Drive liegen die Daten in einer versteckten App-Datei in Ihrem eigenen Drive. Nur Sie und diese App haben Zugriff. Bei „Nur dieses Gerät“ verlassen die Daten das Gerät nie.<br>Gmail-Zugriff: ${hasGmail()?'erlaubt – Mails werden nur auf diesem Gerät gelesen, nichts wird weitergegeben':'nicht erteilt (wird beim ersten „In Gmail suchen“ angefragt)'}.</div>
-  <div class="f" style="justify-content:space-between;margin-top:14px"><span class="mu">Version 2.2 · 14.12.2026</span><button class="b" data-act="close">Fertig</button></div>`);
+  <div class="f" style="justify-content:space-between;margin-top:14px"><span class="mu">Version 2.3 · 14.12.2026</span><button class="b" data-act="close">Fertig</button></div>`);
 }
 /* ---------- Logik ---------- */
 const bedOf=a=>Object.values(S.bed).filter(b=>b.anlass===a);
@@ -584,6 +588,7 @@ document.addEventListener('click',ev=>{
     case 'pickmail':{const tx=sessionStorage.getItem('ab.share')||'';try{sessionStorage.removeItem('ab.share')}catch(e){}if(tx){applyMail(v,tx);dlgBed(S.gesch[v].bed)}break}
     case 'gsearch':gErr='';gRes=null;gPrev=null;gOnly=true;if(!needGmail(v))gSearch(v,gQuery(norm(S.gesch[v])));break;
     case 'gmore':gSearch(v,gTerm,true);break;
+    case 'gbrowse':gSearch(v,'',false,true);break;
     case 'gopen':gOpen(t.dataset.g,v);break;
     case 'gtake':gTake(v);break;
     case 'glist':gPrev=null;dlgGmail(v);break;
