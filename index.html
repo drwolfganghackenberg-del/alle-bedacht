@@ -146,7 +146,10 @@ async function gm(path){const r=await fetch('https://gmail.googleapis.com/gmail/
   if(!r.ok)throw new Error(String(r.status));return r.json()}
 const b64u=x=>b64((x||'').replace(/-/g,'+').replace(/_/g,'/'));
 const hdr=(m,n)=>((m.payload&&m.payload.headers||[]).find(h=>h.name.toLowerCase()===n.toLowerCase())||{}).value||'';
-const html2t=d=>d.replace(/<a [^>]*href="([^"]+)"[^>]*>/gi,' $1 ').replace(/<style[\s\S]*?<\/style>/gi,'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&');
+function html2t(d){const A=[];
+  d=d.replace(/<style[\s\S]*?<\/style>/gi,'').replace(/<head[\s\S]*?<\/head>/gi,'').replace(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,(m,u,x)=>{const tt=x.replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();A.push([u.replace(/&amp;/g,'&'),tt]);return ' '+tt+' '});
+  d=d.replace(/<(br|\/p|\/tr|\/div|\/li|\/h\d|\/table)[^>]*>/gi,'\n').replace(/<\/t[dh]>/gi,' | ').replace(/<[^>]+>/g,' ').replace(/&nbsp;/gi,' ').replace(/&euro;/gi,'€').replace(/&quot;/gi,'"').replace(/&bdquo;/gi,'„').replace(/&ldquo;/gi,'“').replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(n)).replace(/&amp;/gi,'&').replace(/&[a-z]+;/gi,' ').replace(/[ \t]+/g,' ').replace(/(?:\s*\|\s*)+(?=\n|$)/g,'').replace(/^(?:\s*\|\s*)+/gm,'').replace(/(?: \| ){2,}/g,' | ').replace(/ *\n */g,'\n').replace(/\n{2,}/g,'\n');
+  return d+(A.length?'\n'+A.map(a=>'LINK: '+a[0]+' | '+a[1]).join('\n'):'')}
 function gBody(p){let pl='',ht='';(function walk(x){if(!x)return;if(x.mimeType==='text/plain'&&x.body&&x.body.data)pl+=b64u(x.body.data)+'\n';else if(x.mimeType==='text/html'&&x.body&&x.body.data)ht+=html2t(b64u(x.body.data))+'\n';(x.parts||[]).forEach(walk)})(p);return pl+'\n'+ht}
 function gQuery(g){let term='';try{if(safeUrl(g.link))term=new URL(g.link).hostname.replace(/^www\./,'').split('.')[0]}catch(e){}if(!term)term=(g.titel||'').split(/\s+/)[0]||'';
   return term}
@@ -179,19 +182,29 @@ async function gSearch(gid,term,more,browse){
 async function gOpen(gid,mid){
   gBusy=true;dlgGmail(gid);
   try{const m=await gm('messages/'+mid+'?format=full'),subj=hdr(m,'Subject'),body=gBody(m.payload)||m.snippet||'';
-    gPrev={id:mid,subj,from:hdr(m,'From').replace(/<.*>/,'').replace(/"/g,'').trim(),date:Number(m.internalDate)||Date.now(),body,link:'https://mail.google.com/mail/u/0/#all/'+(m.threadId||mid),r:parseMail('',{subj,body})};
+    const fr=hdr(m,'From');gPrev={src:'gmail',id:mid,subj,from:fr,date:Number(m.internalDate)||Date.now(),body,link:'https://mail.google.com/mail/u/0/#all/'+(m.threadId||mid),r:parseMail('',{subj,body,from:fr})};
   }catch(e){gErr=gErrTxt(e)}
   gBusy=false;dlgGmail(gid);
 }
-function gTake(gid){const p=gPrev;if(!p)return;applyMail(gid,'',{subj:p.subj,body:p.body,link:p.link,date:p.date});gPrev=null;gRes=null;dlgBed(S.gesch[gid].bed)}
+function gTake(gid){const p=gPrev;if(!p)return;const v=i=>(($('#'+i)||{}).value||'').trim();
+  applyMail(gid,'',{subj:p.subj,body:p.body,from:p.from,link:p.link,date:p.date},{titel:v('pv_art'),link:v('pv_shop'),status:v('pv_stat'),bestnr:v('pv_best'),ist:v('pv_bet').replace(/\./g,'').replace(',','.'),nr:v('pv_nr'),track:v('pv_track')});
+  gPrev=null;gRes=null;dlgBed(S.gesch[gid].bed)}
+function setPrev(src,subj,from,body,link,date){gPrev={src,subj,from,body,link,date:date||Date.now(),r:parseMail('',{subj,body,from})}}
 function dlgGmail(gid){
   const g=S.gesch[gid];if(!g)return;const G=esc(gid);
-  if(gPrev&&!gBusy){const p=gPrev,r=p.r,txt=p.body.replace(/\s+/g,' ').trim();
-    const det=[r.status?'Status: '+STAT[r.status]:'',r.bestnr?'Bestellnr.: '+r.bestnr:'',r.betrag?'Betrag: '+eur(r.betrag):'',r.track?'Tracking: '+(r.carrier||'Link')+(r.nr?' '+r.nr:''):''].filter(Boolean);
-    openDlg('Mail ansehen',`<div style="font-weight:500">${esc(p.subj)}</div><div class="mu">${esc(p.from)} · ${new Date(p.date).toLocaleDateString('de-DE')}</div>
-    <div style="margin:10px 0;padding:10px;background:var(--bg);border-radius:6px"><b style="font-weight:500">Erkannt für „${esc(g.titel||'Geschenk')}“:</b><br>${det.length?det.map(esc).join('<br>'):'<span class="mu">Keine Bestell- oder Versanddaten gefunden. Übernehmen speichert nur den Link zur Mail.</span>'}</div>
-    <div class="mu" style="max-height:38vh;overflow:auto;white-space:pre-wrap;border:1px solid var(--bd);border-radius:6px;padding:8px">${esc(txt.slice(0,3000))}${txt.length>3000?' …':''}</div>
-    <div class="f" style="margin-top:10px"><button class="b" data-act="gtake" data-v="${G}">Übernehmen</button><button class="o" data-act="glist" data-v="${G}">Zurück zur Liste</button><a href="${esc(p.link)}" target="_blank" rel="noopener">In Gmail öffnen</a></div>`);return}
+  if(gPrev&&!gBusy){const p=gPrev,r=p.r,txt=(r.text||'').trim(),gg=norm(g),k=Object.keys(STAT);
+    const st=r.status&&k.indexOf(r.status)>k.indexOf(gg.status)?r.status:'';
+    const fld=(id,lab,val,ph,w)=>`<label style="flex:1;min-width:${w||140}px">${lab}<input id="${id}" value="${esc(val||'')}" placeholder="${esc(ph||'')}"></label>`;
+    const nameShop=p.from?(p.from.replace(/<.*>/,'').replace(/"/g,'').trim()):'';
+    openDlg('Mail übernehmen',`<div style="font-weight:500">${esc(p.subj||'(ohne Betreff)')}</div><div class="mu">${esc(nameShop)}${p.date?' · '+new Date(p.date).toLocaleDateString('de-DE'):''}</div>
+    <div style="margin:10px 0;padding:10px;background:var(--bg);border-radius:6px"><b style="font-weight:500">Erkannt – bitte prüfen, bei Bedarf ändern:</b>
+    <div class="f">${fld('pv_art','Artikel / Geschenk',r.artikel||gg.titel,'z. B. Buchtitel',200)}</div>
+    <div class="f">${fld('pv_shop','Shop'+(r.shop?' ('+r.shop+')':''),r.shopUrl||gg.link,'https://…',200)}<label>Status<select id="pv_stat"><option value="">unverändert (${esc(STAT[gg.status])})</option>${Object.entries(STAT).map(([a,b])=>`<option value="${a}"${a===st?' selected':''}>${b}</option>`).join('')}</select></label></div>
+    <div class="f">${fld('pv_best','Bestellnummer',r.bestnr||'','')}${fld('pv_bet','Betrag €',r.betrag?String(r.betrag).replace('.',','):'','',90)}</div>
+    <div class="f">${fld('pv_nr','Sendungsnummer'+(r.carrier?' ('+r.carrier+')':''),r.nr,'')}${fld('pv_track','Tracking-Link',r.track,'https://…',200)}</div>
+    <div class="mu">Tipp: Fehlt etwas, im Mail-Text unten markieren, kopieren und ins Feld einfügen.</div></div>
+    <div class="mu" style="max-height:30vh;overflow:auto;white-space:pre-wrap;border:1px solid var(--bd);border-radius:6px;padding:8px;user-select:text;-webkit-user-select:text">${esc(txt.slice(0,4000))}${txt.length>4000?' …':''}</div>
+    <div class="f" style="margin-top:10px"><button class="b" data-act="gtake" data-v="${G}">Übernehmen</button>${p.src==='gmail'?`<button class="o" data-act="glist" data-v="${G}">Zurück zur Liste</button>`:`<button class="o" data-act="gback" data-v="${G}">Abbrechen</button>`}${safeUrl(p.link)?`<a href="${esc(p.link)}" target="_blank" rel="noopener">In Gmail öffnen</a>`:''}</div>`);return}
   openDlg('In Gmail suchen',`<div class="mu" style="margin-bottom:6px">Für: ${esc(gInfo(g))}</div>
   <form id="gform" class="f" style="margin:0"><input id="gq" type="search" enterkeyhint="search" value="${esc(gTerm)}" placeholder="Suchbegriff, z. B. amazon oder Buch" style="flex:1;min-width:150px"><button class="b" type="submit">Suchen</button></form>
   <label style="flex-direction:row;align-items:center;gap:6px;margin:6px 0;font-size:14px;color:var(--tx)"><input type="checkbox" id="gonly"${gOnly?' checked':''}>Nur Bestell- und Versandmails (letzte 6 Monate)</label>
@@ -231,7 +244,7 @@ function shareIn(){
   openDlg('Mail zuordnen',`<div class="mu" style="margin-bottom:8px">Zu welchem Geschenk gehört diese Mail?</div>${gs.map(g=>`<div class="row" data-act="pickmail" data-v="${esc(g.id)}"><div class="grow"><div>${esc(gInfo(g))}</div><div class="mu">${esc(((S.anlaesse[anl(g)]||{}).name||'')+' · '+STAT[g.status])}</div></div></div>`).join('')||'<div class="mu">Noch kein Geschenk angelegt, das Sie besorgen. Bitte zuerst eins anlegen.</div>'}
   <div class="f" style="justify-content:flex-end;margin-top:10px"><button class="o" data-act="close">Abbrechen</button></div>`);
 }
-const VER='2.3';
+const VER='2.4';
 function initStore(){
   {const v=document.getElementById('ver');if(v)v.textContent='v'+VER+' · '+(STANDALONE?'App':'Browser')}
   tokenFromHash();
@@ -253,7 +266,7 @@ function dlgSett(msg){
   <div class="f">${tokOk()?'<button class="o" data-act="syncnow">Jetzt synchronisieren</button><button class="d" data-act="glogout">Abmelden</button>':'<button class="b" data-act="glogin">Mit Google anmelden</button>'}</div>`:''}
   ${msg||authMsg?`<div style="color:var(--rot)">${esc(msg||authMsg)}</div>`:''}
   <div class="mu" style="margin-top:12px">Bei Google Drive liegen die Daten in einer versteckten App-Datei in Ihrem eigenen Drive. Nur Sie und diese App haben Zugriff. Bei „Nur dieses Gerät“ verlassen die Daten das Gerät nie.<br>Gmail-Zugriff: ${hasGmail()?'erlaubt – Mails werden nur auf diesem Gerät gelesen, nichts wird weitergegeben':'nicht erteilt (wird beim ersten „In Gmail suchen“ angefragt)'}.</div>
-  <div class="f" style="justify-content:space-between;margin-top:14px"><span class="mu">Version 2.3 · 14.12.2026</span><button class="b" data-act="close">Fertig</button></div>`);
+  <div class="f" style="justify-content:space-between;margin-top:14px"><span class="mu">Version 2.4 · 14.12.2026</span><button class="b" data-act="close">Fertig</button></div>`);
 }
 /* ---------- Logik ---------- */
 const bedOf=a=>Object.values(S.bed).filter(b=>b.anlass===a);
@@ -384,7 +397,7 @@ function giftHtml(g0){
   ${shareBlock(g,'gesch','Schenker')}
   <div class="f"><label>Shop-Link<input value="${esc(g.link||'')}" placeholder="https://…" ${at('link')}></label>
   <label>Tracking-Link<input value="${esc(g.track||'')}" placeholder="https://…" ${at('track')}></label></div>
-  ${g.bestnr?`<div class="mu">Bestellnummer: ${esc(g.bestnr)}</div>`:''}
+  ${g.bestnr||g.sendnr?`<div class="mu">${g.bestnr?'Bestellnummer: '+esc(g.bestnr):''}${g.bestnr&&g.sendnr?' · ':''}${g.sendnr?'Sendungsnummer: '+esc(g.sendnr):''}</div>`:''}
   ${(g.verlauf||[]).length?`<div class="mu" style="margin:6px 0">${g.verlauf.map(v=>esc(v)).join('<br>')}</div>`:''}
   ${mailOpen===g.id?`<div style="margin:8px 0;padding:10px;background:var(--bg);border-radius:6px">${TOUCH?`<div style="margin-bottom:8px"><b style="font-weight:500">So geht's:</b><br>1. In Ihrer Mail-App die Bestell- oder Versandmail öffnen.<br>2. Text lange antippen → „Alles auswählen“ → „Kopieren“.<br>3. Zurück in diese App und unten auf <b style="font-weight:500">„📋 Einfügen“</b> tippen.${ANDROID?'<br><span class="mu">Noch schneller (Android): In der Mail Text markieren → „Teilen“ → „Alle bedacht“.</span>':''}</div>`:`<div class="mu" style="margin-bottom:8px">Mail öffnen, mit Strg+A markieren, mit Strg+C kopieren und hier einfügen – oder die .eml-Datei ins Feld ziehen.</div>`}
   <div class="f"><button class="b" data-act="paste">📋 Einfügen</button>${TOUCH?'':'<label class="mu">oder .eml-Datei<input type="file" id="mailf" accept=".eml,.txt,message/rfc822,text/plain"></label>'}</div>
@@ -529,38 +542,77 @@ function qp(x){return x.replace(/=\r?\n/g,'').replace(/(=[0-9A-F]{2})+/gi,m=>{tr
 function b64(x){let b;try{b=atob(x.replace(/\s/g,''))}catch(e){return ''}try{return new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0)))}catch(e){try{return decodeURIComponent(escape(b))}catch(e2){return b}}}
 function hdrDec(x){return (x||'').replace(/=\?[^?]+\?([BQ])\?([^?]*)\?=/gi,(m,e,t)=>e.toUpperCase()==='B'?b64(t):qp(t.replace(/_/g,' ')))}
 function mailText(raw){
-  if(!/^(Subject|From|Received|Return-Path|MIME-Version):/im.test(raw.slice(0,3000)))return{subj:'',body:raw};
-  const subj=hdrDec(((raw.match(/^Subject:(.*(?:\r?\n[ \t].*)*)/im)||[])[1]||'').replace(/\r?\n[ \t]/g,' ').trim());
+  if(!/^(Subject|From|Received|Return-Path|MIME-Version):/im.test(raw.slice(0,3000)))return{subj:'',from:'',body:raw};
+  const hv=n=>hdrDec(((raw.match(new RegExp('^'+n+':(.*(?:\\r?\\n[ \\t].*)*)','im'))||[])[1]||'').replace(/\r?\n[ \t]/g,' ').trim());
+  const subj=hv('Subject'),from=hv('From');
   const parts=raw.split(/\r?\n--[^\r\n]+/);let out='';
   for(const p of parts){const i=p.search(/\r?\n\r?\n/);if(i<0)continue;const h=p.slice(0,i),b=p.slice(i).trim();
     if(!/content-type:\s*text\/(plain|html)/i.test(h)&&parts.length>1)continue;
     let d=/base64/i.test(h)?b64(b):/quoted-printable/i.test(h)?qp(b):b;
-    if(/text\/html/i.test(h))d=d.replace(/<a [^>]*href="([^"]+)"[^>]*>/gi,' $1 ').replace(/<style[\s\S]*?<\/style>/gi,'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&');
+    if(/text\/html/i.test(h))d=html2t(d);
     out+=d+'\n'}
-  return{subj,body:out||raw};
+  return{subj,from,body:out||raw};
 }
-const CARR=[['DHL',/\bDHL\b/i,n=>'https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode='+n],['DPD',/\bDPD\b/i,n=>'https://tracking.dpd.de/status/de_DE/parcel/'+n],['UPS',/\bUPS\b/,n=>'https://www.ups.com/track?loc=de_DE&tracknum='+n],['GLS',/\bGLS\b/,n=>'https://gls-group.com/DE/de/paketverfolgung?match='+n],['Hermes',/Hermes/i,null]];
+const CARR=[['DHL',/\bDHL\b|dhl\.(de|com)/i,n=>'https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode='+n],['DPD',/\bDPD\b|dpd\.(de|com)/i,n=>'https://tracking.dpd.de/status/de_DE/parcel/'+n],['UPS',/\bUPS\b|ups\.com/i,n=>'https://www.ups.com/track?loc=de_DE&tracknum='+n],['GLS',/\bGLS\b|gls-group/i,n=>'https://gls-group.com/DE/de/paketverfolgung?match='+n],['Hermes',/Hermes/i,n=>'https://www.myhermes.de/empfangen/sendungsverfolgung/sendungsinformation#'+n],['Amazon Logistics',/Amazon Logistics|AMZL/i,null]];
+const MAILHOST=/^(gmail|googlemail|web|gmx|t-online|outlook|hotmail|live|yahoo|icloud|me|aol|freenet|posteo|mailbox|arcor)\./i;
+function shopOf(from){
+  const m=(from||'').match(/@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/);if(!m)return null;
+  const h=m[1].toLowerCase().split('.');let base=h.slice(-2);if(h.length>2&&['co','com','org'].includes(h[h.length-2]))base=h.slice(-3);
+  const dom=base.join('.');if(MAILHOST.test(dom)||/^(dhl|dpd|hermes|myhermes|ups|gls-group|gls|deutschepost|post|17track)\./.test(dom))return null;
+  let name=((from.match(/^\s*"?([^"<@]+?)"?\s*</)||[])[1]||'').replace(/\b(Kundenservice|Kundendienst|Service|Team|Versand|Bestellung|Bestellungen|Info|noreply|no-reply|Newsletter)\b/gi,'').replace(/[-|:]+\s*$/,'').trim();
+  if(!name)name=base[0].charAt(0).toUpperCase()+base[0].slice(1);
+  return {name,url:'https://www.'+dom};
+}
+const clean=x=>x.replace(/\s+/g,' ').replace(/^[-–•*·|\s]+/,'').replace(/[,.;:|\s]+$/,'').trim().slice(0,80);
+function artikelOf(subj,t){
+  const q=subj.match(/[„"»‚]([^“"«‘]{4,90})[“"«‘]/);if(q)return clean(q[1].replace(/…$/,''));
+  const L=t.split('\n').map(x=>x.trim()).filter(Boolean),NO=/summe|versand|gesamt|mwst|rabatt|gutschein|zahlung|lieferadresse|rechnung|bestellnummer|bestelldatum|sendungsnummer|kundennummer|^link:/i;
+  const RX=[/^(?:Artikel(?:name|bezeichnung)?|Produkt(?:name)?|Bezeichnung|Titel)\s*:\s*(.{4,90})$/i,/^\d{1,2}\s*[x×]\s+(.{4,90}?)(?:\s+(?:EUR\s*)?\d+,\d{2}\s*(?:€|EUR)?)?$/i,/^(.{4,90}?)\s+(?:Menge|Anzahl|Stück)\s*:?\s*\d+/i];
+  const HEAD=/^(artikel|produkt|bezeichnung|menge|anzahl|preis|einzelpreis|summe|stück)$/i,ATTR=/^(Größe|Farbe|Variante|Art\.?-?Nr\.?|Artikelnummer|EAN|Einzelpreis|Preis|Lieferzeit|Menge|Anzahl)\b|^[\d.,\s€EUR]+$/i;
+  for(const re of RX.slice(0,2))for(const l of L){const m=l.match(re);if(m&&!NO.test(m[1]))return clean(m[1])}
+  for(const l of L){if(!l.includes(' | '))continue;const c=l.split(' | ').map(x=>x.trim()).filter(Boolean);if(c.length<2||!c.some(x=>/\d+,\d{2}/.test(x)))continue;const n=c.find(x=>/[A-Za-zÄÖÜäöü]{3}/.test(x)&&!ATTR.test(x)&&!HEAD.test(x));if(n&&!NO.test(l)&&!/\d+,\d{2}/.test(n))return clean(n)}
+  for(const l of L){const m=l.match(RX[2]);if(m&&!NO.test(m[1]))return clean(m[1])}
+  for(let i=1;i<L.length;i++)if(/^(?:Menge|Anzahl|Stück)\s*:?\s*\d+/i.test(L[i])){let j=i-1;while(j>=0&&ATTR.test(L[j]))j--;if(j>=0&&!NO.test(L[j]))return clean(L[j])}
+  return '';
+}
+const TKW='(?:Sendungsverfolgungsnummer|Sendungsnummer|Sendungs-?Nr\\.?|Trackingnummer|Tracking-?Nummer|Tracking-?ID|Tracking-?Code|Paketnummer|Paket-?Nr\\.?|Paketscheinnummer|Tracking number|Tracking-?Nr\\.?)';
 function parseMail(raw,pre){
-  const{subj,body}=pre||mailText(raw),t=subj+'\n'+body,r={subj};
-  const link=(t.match(/https:\/\/[^\s"'<>]*(track|sendung|verfolg|parcel|paket)[^\s"'<>]*/i)||[])[0];
-  let nr=(t.match(/\b1Z[0-9A-Z]{16}\b/)||[])[0]||(t.match(/(?:Sendungs|Tracking|Paket|Trackings?)[- ]?(?:nummer|nr\.?|ID|code)\s*[:#]?\s*([A-Z0-9]{8,35})/i)||[])[1];
-  const c=CARR.find(x=>x[1].test(t));r.carrier=c?c[0]:'';r.nr=nr||'';
-  r.track=link||(nr?(c&&c[2]?c[2](nr):'https://t.17track.net/de#nums='+nr):'');
-  r.bestnr=(t.match(/(?:Bestell|Auftrags)[- ]?(?:nummer|nr\.?)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{4,30})/i)||[])[1]||'';
-  const a=(t.match(/(?:Gesamtbetrag|Gesamtsumme|Gesamt|Summe|Endbetrag|Total)[^0-9\n]{0,25}(\d{1,5}(?:\.\d{3})*,\d{2})/i)||[])[1];r.betrag=a?a.replace(/\./g,'').replace(',','.'):'';
-  r.status=/zugestellt|wurde geliefert|ist angekommen|delivered/i.test(t)?'geliefert':/versandt|verschickt|unterwegs|auf dem weg|shipped|in zustellung/i.test(t)?'versandt':/bestellbest|auftragsbest|bestellung.{0,40}(eingegangen|erhalten|aufgenommen|bestätigt)|dank(e)?\s+für\s+(ihre|deine)\s+bestellung|order confirm|thank you for your order/i.test(t)?'bestellt':'';
+  const M=pre||mailText(raw),subj=M.subj||'',from=M.from||'',links=[],txt=[];
+  (M.body||'').split('\n').forEach(l=>{const m=l.match(/^LINK: (\S+) \| ?(.*)$/);if(m)links.push({u:m[1],t:m[2]});else txt.push(l)});
+  const t=subj+'\n'+txt.join('\n'),r={subj,from,text:txt.join('\n')};
+  const sh=shopOf(from);r.shop=sh?sh.name:'';r.shopUrl=sh?sh.url:'';
+  let nr=(t.match(/\b1Z[0-9A-Z]{16}\b/)||[])[0]||(t.match(/\bJJD\d{10,22}\b/)||[])[0]||(t.match(/\b00340\d{15}\b/)||[])[0]||'';
+  if(!nr){const re=new RegExp(TKW,'ig');let k;while(!nr&&(k=re.exec(t))){const m=t.slice(k.index+k[0].length,k.index+k[0].length+90).match(/^[\s:#.]*(?:lautet|ist)?[\s:#]*([A-Z0-9]{2,}(?: ?[0-9]{2,6}){0,8})/);if(m){const c=m[1].replace(/ /g,'');if(c.length>=8&&/\d{6}/.test(c))nr=c}}}
+  const BAD=/unsubscribe|abmeld|newsletter|datenschutz|privacy|impressum|agb|facebook|instagram|twitter|youtube|pinterest|tiktok|apps\.apple|play\.google|bewert|review|mailto:/i;
+  let tl=links.find(l=>/verfolg|track|sendung|lieferstatus|paketstatus|wo ist mein|zustellung/i.test(l.t)&&!BAD.test(l.u)&&/^https?:/i.test(l.u))||links.find(l=>/dhl\.|dpd\.|hermes|ups\.com|gls-group|17track|\/track|tracking|sendungsverfolgung|parcel/i.test(l.u)&&!BAD.test(l.u));
+  if(!tl){const u=(t.match(/https?:\/\/[^\s"'<>)]*(?:track|sendung|verfolg|parcel|paket)[^\s"'<>)]*/i)||[])[0];if(u)tl={u,t:''}}
+  if(!nr&&tl){const m=tl.u.match(/(?:piececode|idc|tracknum|tracking_?number|trackingnumber|parcelnumber|sendungsnummer|tn|match|nums)=([A-Z0-9]{8,35})/i)||tl.u.match(/parcel\/([A-Z0-9]{8,35})/i);if(m)nr=m[1]}
+  const c=CARR.find(x=>x[1].test(t+' '+from)||(tl&&x[1].test(tl.u)));r.carrier=c?c[0]:'';r.nr=nr;
+  r.track=nr&&c&&c[2]?c[2](nr):tl&&/^https:/i.test(tl.u)?tl.u:nr?'https://t.17track.net/de#nums='+nr:'';
+  let bn=(t.match(/(?:Bestell|Auftrags)[- ]?(?:nummer|nr\.?)\s*[:#.]?\s*([A-Z0-9][A-Z0-9-]{3,30})/i)||t.match(/(?:Bestellung|Auftrag|Order)\s*(?:Nr\.?|#|Nummer|number)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{3,30})/i)||t.match(/(?:Bestellung|Auftrag)\s+(\d{6,15})\b/i)||[])[1]||'';r.bestnr=/\d/.test(bn)?bn:'';
+  let a='';for(const k of ['Gesamtbetrag','Gesamtsumme','Rechnungsbetrag','Bestellsumme','Endbetrag','Zu zahlen','Gesamtpreis','Gesamt','Total','Summe']){const m=t.match(new RegExp('(?:^|[^A-Za-zÄÖÜäöü])'+k+'[^0-9\\n]{0,40}?(\\d{1,5}(?:\\.\\d{3})*,\\d{2})','i'));if(m){a=m[1];break}}
+  if(!a){const P=[...new Set((txt.join('\n').match(/\d{1,5}(?:\.\d{3})*,\d{2}(?=\s*(?:€|EUR))/g)||[]).filter(x=>x!=='0,00'))];if(P.length===1)a=P[0]}
+  r.betrag=a?a.replace(/\./g,'').replace(',','.'):'';
+  r.artikel=artikelOf(subj,txt.join('\n'));
+  const GEL=/wurde zugestellt|erfolgreich zugestellt|ist zugestellt|zugestellt am|wurde geliefert|ist angekommen|delivered|abgeholt/i,VER=/versandt|verschickt|unterwegs|auf dem weg|shipped|in zustellung|heute zugestellt|wird zugestellt|kommt heute|übergeben|versand.{0,20}bestätig|ist raus/i,BES=/bestellbest|auftragsbest|bestellung von|bestellung bei|bestellung.{0,40}(eingegangen|erhalten|aufgenommen|bestätigt)|dank(e)?\s+für\s+(ihre|deine)\s+bestellung|order confirm|thank you for your order/i;
+  const stOf=x=>GEL.test(x)?'geliefert':VER.test(x)?'versandt':BES.test(x)?'bestellt':'';
+  r.status=stOf(subj)||stOf(txt.join('\n').replace(/[^.\n]*\b(sobald|wenn|falls|nachdem|bevor)\b[^.\n]*/gi,''));
   return r;
 }
 const readF=f=>f.text?f.text():new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsText(f)});
-function applyMail(id,raw,pre){
+function applyMail(id,raw,pre,ov){
   const g=norm(S.gesch[id]),r=parseMail(raw,pre),o=Object.assign({},g),k=Object.keys(STAT),f=[];
-  if(r.status&&k.indexOf(r.status)>k.indexOf(g.status)){o.status=r.status;f.push('Status '+STAT[r.status])}
-  if(r.track&&!safeUrl(g.track)){o.track=r.track;f.push('Tracking '+(r.carrier||'')+' '+(r.nr||''))}
-  if(r.bestnr&&!g.bestnr){o.bestnr=r.bestnr;f.push('Bestellnr. '+r.bestnr)}
-  if(r.betrag&&!g.ist){o.ist=r.betrag;f.push('Betrag '+eur(r.betrag))}
+  ov=ov||{titel:r.artikel&&!g.titel?r.artikel:'',link:!safeUrl(g.link)?r.shopUrl:'',status:r.status&&k.indexOf(r.status)>k.indexOf(g.status)?r.status:'',bestnr:g.bestnr?'':r.bestnr,ist:g.ist?'':r.betrag,track:safeUrl(g.track)?'':r.track,nr:r.nr};
+  if(ov.titel&&ov.titel!==g.titel){o.titel=ov.titel;f.push('Artikel '+ov.titel)}
+  if(ov.link&&ov.link!==g.link&&safeUrl(ov.link)){o.link=ov.link;f.push('Shop '+ov.link.replace(/^https:\/\/(www\.)?/,''))}
+  if(ov.status&&STAT[ov.status]&&ov.status!==g.status){o.status=ov.status;f.push('Status '+STAT[ov.status])}
+  if(ov.bestnr&&ov.bestnr!==g.bestnr){o.bestnr=ov.bestnr;f.push('Bestellnr. '+ov.bestnr)}
+  if(ov.ist&&ov.ist!==g.ist){o.ist=ov.ist;f.push('Betrag '+eur(ov.ist))}
+  if(ov.track&&ov.track!==g.track&&safeUrl(ov.track)){o.track=ov.track;f.push('Tracking'+(ov.nr?' '+ov.nr:''))}
+  if(ov.nr)o.sendnr=ov.nr;
   const d=new Date().toLocaleDateString('de-DE');
   if(pre&&pre.link){o.mails=(g.mails||[]).filter(x=>x.link!==pre.link).concat({link:pre.link,subj:(pre.subj||'Mail').slice(0,80),date:pre.date}).slice(-10)}
-  o.verlauf=(g.verlauf||[]).concat(d+': '+(r.subj?r.subj.slice(0,80)+' – ':'E-Mail – ')+(f.length?f.join(', '):'nichts Neues erkannt')).slice(-12);
+  o.verlauf=(g.verlauf||[]).concat(d+': '+(r.subj?r.subj.slice(0,80)+' – ':'E-Mail – ')+(f.length?f.join(', '):'nichts Neues übernommen')).slice(-12);
   put('gesch',o);
 }
 
@@ -585,7 +637,7 @@ document.addEventListener('click',ev=>{
     case 'adv':{const c=t.dataset.c,i=t.dataset.i,f=t.dataset.f,x=t.dataset.x;if(!S[c][i])return;const o=Object.assign({},c==='gesch'||c==='aufg'?norm(S[c][i]):S[c][i]);o[f]=x;
       if(c==='bed'&&f==='wstat'){if(o.gmod==='offen')o.gmod='ja';if(x==='gefragt')o.wdat=iso(new Date())}put(c,o);render();break}
     case 'paste':{const ta=$('#mailtx'),m=$('#pmsg');(navigator.clipboard&&navigator.clipboard.readText?navigator.clipboard.readText():Promise.reject()).then(x=>{ta.value=x;if(m)m.textContent=x.trim()?'Eingefügt – jetzt „Auslesen“':'Zwischenablage ist leer'}).catch(()=>{ta.focus();if(m)m.textContent='Bitte lange ins Feld tippen → „Einfügen“'});break}
-    case 'pickmail':{const tx=sessionStorage.getItem('ab.share')||'';try{sessionStorage.removeItem('ab.share')}catch(e){}if(tx){applyMail(v,tx);dlgBed(S.gesch[v].bed)}break}
+    case 'pickmail':{const tx=sessionStorage.getItem('ab.share')||'';try{sessionStorage.removeItem('ab.share')}catch(e){}if(tx){const M=mailText(tx);setPrev('paste',M.subj,M.from,M.body,'',Date.now());dlgGmail(v)}break}
     case 'gsearch':gErr='';gRes=null;gPrev=null;gOnly=true;if(!needGmail(v))gSearch(v,gQuery(norm(S.gesch[v])));break;
     case 'gmore':gSearch(v,gTerm,true);break;
     case 'gbrowse':gSearch(v,'',false,true);break;
@@ -619,7 +671,7 @@ document.addEventListener('click',ev=>{
     case 'cpst':{const x=$('#sttx');(navigator.clipboard?navigator.clipboard.writeText(x.value):Promise.reject()).then(()=>t.textContent='Kopiert ✓').catch(()=>{x.select();t.textContent='Markiert – bitte kopieren'});break}
     case 'ausgl':posten().filter(x=>x.wer===v&&!x.bez).forEach(x=>{const o=norm(S[x.c][x.g.id]);put(x.c,Object.assign({},o,{schenker:o.schenker.map((s,j)=>j===x.i?Object.assign({},s,{bez:true}):s)}))});render();break;
     case 'mail':{const gid=v||mailOpen;mailOpen=v||null;if(gid&&S.gesch[gid])dlgBed(S.gesch[gid].bed);break}
-    case 'mailgo':{const f=$('#mailf')&&$('#mailf').files[0];const go=txt=>{applyMail(v,txt);mailOpen=null;dlgBed(S.gesch[v].bed)};if(f){readF(f).then(go)}else{const x=$('#mailtx').value;if(x.trim())go(x)}break}
+    case 'mailgo':{const f=$('#mailf')&&$('#mailf').files[0];const go=txt=>{const M=mailText(txt);setPrev('paste',M.subj,M.from,M.body,'',Date.now());mailOpen=null;dlgGmail(v)};if(f){readF(f).then(go)}else{const x=$('#mailtx').value;if(x.trim())go(x)}break}
     case 'sett':dlgSett();break;
     case 'glogin':login(true).then(()=>{sync().then(()=>dlgSett())}).catch(e=>dlgSett(e.message==='noid'?'Google Drive ist noch nicht eingerichtet (config.js).':'Anmeldung nicht abgeschlossen. Pop-ups erlauben und erneut versuchen.'));break;
     case 'glogout':try{google.accounts.oauth2.revoke(tok,()=>{})}catch(e){}tok=null;LS.del('ab.tok');LS.del('ab.linked');setSync('login');dlgSett();break;
