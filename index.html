@@ -19,7 +19,7 @@ header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;backgr
 nav{display:flex;overflow-x:auto;background:#fff;border-bottom:1px solid var(--bd)}
 nav button{flex:1 0 auto;border:0;background:none;padding:12px;font:inherit;color:var(--mu);cursor:pointer;border-bottom:3px solid transparent}
 nav button.on{color:var(--p);border-color:var(--p);font-weight:500}
-main{max-width:900px;margin:0 auto;padding:12px}
+main{max-width:900px;margin:0 auto;padding:12px 12px 28px}
 .card{background:var(--card);border-radius:8px;box-shadow:0 1px 2px rgba(0,0,0,.12);padding:14px;margin-bottom:12px}
 .banner{font-size:20px;font-weight:500}
 .banner.ok{color:var(--gruen)}.banner.no{color:var(--rot)}
@@ -61,6 +61,7 @@ a{color:var(--p)}
 </header>
 <nav><button data-tab="cockpit" class="on">Cockpit</button><button data-tab="besorg">Besorgungen</button><button data-tab="aufg">Aufgaben</button><button data-tab="geld">Geld</button><button data-tab="personen">Personen</button><button data-tab="anlaesse">Anlässe</button></nav>
 <main id="app"><div class="msg">Lade Daten …</div></main>
+<div id="ver" style="position:fixed;right:6px;bottom:4px;font-size:11px;color:var(--mu);background:rgba(255,255,255,.85);padding:1px 6px;border-radius:8px;z-index:4;pointer-events:none"></div>
 <dialog id="dlg"></dialog><input type="file" id="pic" accept="image/*" hidden>
 <script>
 const S={anlaesse:{},personen:{},bed:{},gesch:{},einst:{},aufg:{}};
@@ -77,7 +78,7 @@ const GSTAT={offen:'offen',geschrieben:'geschrieben',verschickt:'verschickt'};
 const GSHORT={offen:'🎁 ? wählen',ja:'🎁 Geschenk',keins:'🎁 kein Geschenk'},KSHORT={offen:'✉ ? wählen',karte:'✉ Karte',whatsapp:'✉ WhatsApp',email:'✉ E-Mail',anruf:'✉ Anruf',keiner:'✉ kein Gruß'};
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 let showAll=false;
-const TOUCH=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches),ANDROID=/android/i.test(navigator.userAgent);
+const UA=navigator.userAgent||'',ANDROID=/android/i.test(UA),TOUCH=ANDROID||/iphone|ipad|ipod|mobile/i.test(UA)||(navigator.maxTouchPoints>1&&/macintosh/i.test(UA))||!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
 const WSTAT={offen:'noch nicht gefragt',gefragt:'gefragt – warte auf Antwort',genannt:'Wunsch genannt',keiner:'kein Wunsch – ich denke mir etwas aus'};
 const ws=b=>b.wstat||(b.wunsch?'genannt':'offen');
 const ASTAT={offen:'offen',arbeit:'in Arbeit',erledigt:'erledigt'};
@@ -108,31 +109,75 @@ function merge(r){
 function loadGis(){return gisP||(gisP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=()=>{gisP=null;rej(new Error('gis'))};document.head.appendChild(s)}))}
 let tc=null,pend=null;
 const STANDALONE=!!((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true);
-const SCOPE='https://www.googleapis.com/auth/drive.appdata';
-function redirectLogin(silent){
+const SCOPE='https://www.googleapis.com/auth/drive.appdata',GSCOPE='https://www.googleapis.com/auth/gmail.readonly';
+const hasGmail=()=>(LS.get('ab.scope')||'').includes('gmail.readonly');
+const curScope=()=>hasGmail()?SCOPE+' '+GSCOPE:SCOPE;
+function setTok(t,exp,sc){tok=t;tokExp=Date.now()+(Number(exp||3600)-120)*1000;LS.set('ab.tok',JSON.stringify({tok,exp:tokExp}));LS.set('ab.linked','1');if(sc)LS.set('ab.scope',sc)}
+function redirectLogin(silent,scope,want){
+  LS.set('ab.want',want||'drive');
   try{sessionStorage.setItem('ab.redir',silent?'silent':'full')}catch(e){}LS.set('ab.redirAt',String(Date.now()));
-  const p=new URLSearchParams({client_id:CFG.googleClientId,redirect_uri:location.origin+location.pathname,response_type:'token',scope:SCOPE,include_granted_scopes:'true',prompt:silent?'none':'select_account'});
+  const p=new URLSearchParams({client_id:CFG.googleClientId,redirect_uri:location.origin+location.pathname,response_type:'token',scope:scope||curScope(),include_granted_scopes:'true',prompt:silent?'none':'consent'});
   location.href='https://accounts.google.com/o/oauth2/v2/auth?'+p.toString();
 }
-let authMsg='',authRet=false;
+let authMsg='',authRet=false,resumeGmail='';
 function tokenFromHash(){
   if(!/access_token=|error=/.test(location.hash))return;
   authRet=true;
   const h=new URLSearchParams(location.hash.slice(1));
-  if(h.get('access_token')){tok=h.get('access_token');tokExp=Date.now()+(Number(h.get('expires_in')||3600)-120)*1000;LS.set('ab.tok',JSON.stringify({tok,exp:tokExp}));LS.set('ab.linked','1');mode='drive';LS.set('ab.mode','drive')}
+  if(h.get('access_token')){setTok(h.get('access_token'),h.get('expires_in'),h.get('scope'));let w=LS.get('ab.want')||'drive';LS.del('ab.want');if(w==='drive'){mode='drive';LS.set('ab.mode','drive')}else if(w.startsWith('gmail:'))resumeGmail=w.slice(6)}
   else if(h.get('error')&&h.get('error')!=='interaction_required'&&h.get('error')!=='login_required')authMsg='Google-Anmeldung abgebrochen ('+h.get('error')+').';
   try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
 }
 function initTC(){if(tc||!CFG.googleClientId||!window.google||!google.accounts)return;
   tc=google.accounts.oauth2.initTokenClient({client_id:CFG.googleClientId,scope:'https://www.googleapis.com/auth/drive.appdata',
-    callback:r=>{const p=pend;pend=null;if(r.error){p&&p.rej(new Error(r.error));return}tok=r.access_token;tokExp=Date.now()+(Number(r.expires_in)-120)*1000;LS.set('ab.tok',JSON.stringify({tok,exp:tokExp}));LS.set('ab.linked','1');p&&p.res()},
+    callback:r=>{const p=pend;pend=null;if(r.error){p&&p.rej(new Error(r.error));return}setTok(r.access_token,r.expires_in,r.scope);p&&p.res()},
     error_callback:e=>{const p=pend;pend=null;p&&p.rej(new Error(e&&e.type||'popup'))}})}
-function ask(first){return new Promise((res,rej)=>{pend={res,rej};tc.requestAccessToken({prompt:first?'consent':''})})}
-function login(first){
+function ask(first,scope){return new Promise((res,rej)=>{pend={res,rej};tc.requestAccessToken({prompt:first?'consent':'',scope:scope||curScope(),include_granted_scopes:true})})}
+function login(first,scope,want){
   if(!CFG.googleClientId)return Promise.reject(new Error('noid'));
-  if(STANDALONE){redirectLogin(false);return new Promise(()=>{})}
-  if(tc)return ask(first);
-  return loadGis().then(()=>{initTC();return ask(first)});
+  if(STANDALONE){redirectLogin(false,scope,want);return new Promise(()=>{})}
+  if(tc)return ask(first,scope);
+  return loadGis().then(()=>{initTC();return ask(first,scope)});
+}
+/* ---------- Gmail ---------- */
+async function gm(path){const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/'+path,{headers:{Authorization:'Bearer '+tok}});
+  if(r.status===401){tok=null;LS.del('ab.tok');throw new Error('401')}
+  if(r.status===403){let j={};try{j=await r.json()}catch(e){}const m=JSON.stringify(j);throw new Error(/disabled|has not been used/i.test(m)?'apioff':'403')}
+  if(!r.ok)throw new Error(String(r.status));return r.json()}
+const b64u=x=>b64((x||'').replace(/-/g,'+').replace(/_/g,'/'));
+const hdr=(m,n)=>((m.payload&&m.payload.headers||[]).find(h=>h.name.toLowerCase()===n.toLowerCase())||{}).value||'';
+const html2t=d=>d.replace(/<a [^>]*href="([^"]+)"[^>]*>/gi,' $1 ').replace(/<style[\s\S]*?<\/style>/gi,'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&');
+function gBody(p){let pl='',ht='';(function walk(x){if(!x)return;if(x.mimeType==='text/plain'&&x.body&&x.body.data)pl+=b64u(x.body.data)+'\n';else if(x.mimeType==='text/html'&&x.body&&x.body.data)ht+=html2t(b64u(x.body.data))+'\n';(x.parts||[]).forEach(walk)})(p);return pl+'\n'+ht}
+function gQuery(g){let term='';try{if(safeUrl(g.link))term=new URL(g.link).hostname.replace(/^www\./,'').split('.')[0]}catch(e){}if(!term)term=(g.titel||'').split(/\s+/)[0]||'';
+  return term}
+let gRes=null,gErr='',gBusy=false;
+function needGmail(gid){
+  if(!CFG.googleClientId){gErr='Google ist noch nicht eingerichtet (config.js).';dlgGmail(gid);return true}
+  if(tokOk()&&hasGmail())return false;
+  login(true,SCOPE+' '+GSCOPE,'gmail:'+gid).then(()=>{if(!hasGmail()){gErr='Der Gmail-Zugriff wurde nicht erlaubt. Bitte erneut versuchen und das Häkchen für Gmail setzen.';dlgGmail(gid);return}gSearch(gid,gQuery(norm(S.gesch[gid])))}).catch(()=>{gErr='Anmeldung nicht abgeschlossen. Pop-ups erlauben und erneut versuchen.';dlgGmail(gid)});
+  return true;
+}
+async function gSearch(gid,term){
+  gBusy=true;gErr='';gRes=null;dlgGmail(gid,term);
+  const q='newer_than:120d {category:purchases Bestellung Bestellbestätigung Auftragsbestätigung Versand versandt Sendung Lieferung zugestellt Paket order shipped}'+(term?' '+term:'');
+  try{const l=await gm('messages?maxResults=15&q='+encodeURIComponent(q));
+    gRes=await Promise.all((l.messages||[]).map(m=>gm('messages/'+m.id+'?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date').then(x=>({id:x.id,th:x.threadId,subj:hdr(x,'Subject')||'(ohne Betreff)',from:hdr(x,'From').replace(/<.*>/,'').replace(/"/g,'').trim(),date:Number(x.internalDate)||0}))));
+  }catch(e){gErr=e.message==='apioff'?'Die Gmail API ist im Google-Projekt noch nicht aktiviert.':e.message==='403'?'Kein Gmail-Zugriff. Bitte über „Neu anmelden“ erlauben.':e.message==='401'?'Anmeldung abgelaufen – bitte neu anmelden.':'Gmail nicht erreichbar ('+e.message+').'}
+  gBusy=false;dlgGmail(gid,term);
+}
+async function gPick(gid,mid){
+  try{const m=await gm('messages/'+mid+'?format=full');const subj=hdr(m,'Subject');
+    applyMail(gid,'',{subj,body:gBody(m.payload)||m.snippet||'',link:'https://mail.google.com/mail/u/0/#all/'+(m.threadId||mid),date:Number(m.internalDate)||Date.now()});
+    gRes=null;dlgBed(S.gesch[gid].bed)}
+  catch(e){gErr='Mail konnte nicht gelesen werden ('+e.message+').';dlgGmail(gid)}
+}
+function dlgGmail(gid,term){
+  const g=S.gesch[gid];if(!g)return;if(term===undefined)term=gQuery(norm(g));
+  openDlg('In Gmail suchen',`<div class="mu" style="margin-bottom:6px">Für: ${esc(gInfo(g))}. Gesucht wird in Bestell-, Versand- und Liefermails der letzten 4 Monate.</div>
+  <div class="f"><input id="gq" value="${esc(term)}" placeholder="Shop oder Artikel, z. B. amazon" style="flex:1;min-width:150px"><button class="b" data-act="gsearch2" data-v="${esc(gid)}">Suchen</button></div>
+  ${gErr?`<div style="color:var(--rot);margin:6px 0">${esc(gErr)}</div><div class="f"><button class="o" data-act="grelogin" data-v="${esc(gid)}">Neu anmelden</button></div>`:''}
+  ${gBusy?'<div class="mu">Suche läuft …</div>':gRes?(gRes.length?gRes.map(x=>`<div class="row" data-act="gpick" data-v="${esc(x.id)}" data-g="${esc(gid)}"><div class="grow"><div>${esc(x.subj)}</div><div class="mu">${esc(x.from)}${x.date?' · '+new Date(x.date).toLocaleDateString('de-DE'):''}</div></div></div>`).join(''):'<div class="mu">Keine passende Mail gefunden. Anderen Suchbegriff versuchen, z. B. den Shop-Namen.</div>'):''}
+  <div class="f" style="justify-content:space-between;margin-top:10px"><span class="mu">Mail antippen = übernehmen</span><button class="o" data-act="gback" data-v="${esc(gid)}">Zurück</button></div>`);
 }
 document.addEventListener('click',()=>{if(!STANDALONE&&mode==='drive'&&tc&&!pend&&!tokOk())ask(false).then(sync).catch(()=>{})},true);
 async function gf(u,o={}){o.headers=Object.assign({Authorization:'Bearer '+tok},o.headers||{});const r=await fetch(API+u,o);if(r.status===401){tok=null;LS.del('ab.tok');throw new Error('401')}if(!r.ok)throw new Error(String(r.status));return r}
@@ -160,13 +205,15 @@ function shareIn(){
   openDlg('Mail zuordnen',`<div class="mu" style="margin-bottom:8px">Zu welchem Geschenk gehört diese Mail?</div>${gs.map(g=>`<div class="row" data-act="pickmail" data-v="${esc(g.id)}"><div class="grow"><div>${esc(gInfo(g))}</div><div class="mu">${esc(((S.anlaesse[anl(g)]||{}).name||'')+' · '+STAT[g.status])}</div></div></div>`).join('')||'<div class="mu">Noch kein Geschenk angelegt, das Sie besorgen. Bitte zuerst eins anlegen.</div>'}
   <div class="f" style="justify-content:flex-end;margin-top:10px"><button class="o" data-act="close">Abbrechen</button></div>`);
 }
+const VER='2.1';
 function initStore(){
+  {const v=document.getElementById('ver');if(v)v.textContent='v'+VER+' · '+(STANDALONE?'App':'Browser')}
   tokenFromHash();
   if(STANDALONE&&mode==='drive'&&!tokOk()&&CFG.googleClientId&&LS.get('ab.linked')){let tried='';try{tried=sessionStorage.getItem('ab.redir')}catch(e){}
     const recent=Date.now()-Number(LS.get('ab.redirAt')||0)<120000;
     if(!authRet&&tried!=='silent'&&!recent){redirectLogin(true);return}}
   try{sessionStorage.removeItem('ab.redir')}catch(e){}
-  loadLocal();ready=true;setSync(mode==='drive'?(tokOk()?'busy':'login'):'lokal');render();shareIn();
+  loadLocal();ready=true;setSync(mode==='drive'?(tokOk()?'busy':'login'):'lokal');render();shareIn();if(resumeGmail&&S.gesch[resumeGmail]){const gid=resumeGmail;resumeGmail='';if(hasGmail())gSearch(gid,gQuery(norm(S.gesch[gid])));else{gErr='Der Gmail-Zugriff wurde nicht erlaubt.';dlgGmail(gid)}}
   if(mode==='drive'){loadGis().then(initTC).catch(()=>{});if(tokOk())sync()}
   document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(STANDALONE&&mode==='drive'&&!tokOk()&&LS.get('ab.linked')&&Date.now()-Number(LS.get('ab.redirAt')||0)>120000){redirectLogin(true);return}sync()});
   setInterval(()=>{if(!document.hidden)sync()},60000);
@@ -179,8 +226,8 @@ function dlgSett(msg){
   ${mode==='drive'?`<div class="f"><span class="mu">Status: ${esc($('#sync').textContent)}${lastSync?' · zuletzt '+new Date(lastSync).toLocaleTimeString('de-DE'):''}</span></div>
   <div class="f">${tokOk()?'<button class="o" data-act="syncnow">Jetzt synchronisieren</button><button class="d" data-act="glogout">Abmelden</button>':'<button class="b" data-act="glogin">Mit Google anmelden</button>'}</div>`:''}
   ${msg||authMsg?`<div style="color:var(--rot)">${esc(msg||authMsg)}</div>`:''}
-  <div class="mu" style="margin-top:12px">Bei Google Drive liegen die Daten in einer versteckten App-Datei in Ihrem eigenen Drive. Nur Sie und diese App haben Zugriff. Bei „Nur dieses Gerät“ verlassen die Daten das Gerät nie.</div>
-  <div class="f" style="justify-content:space-between;margin-top:14px"><span class="mu">Version 1.8 · 14.12.2026</span><button class="b" data-act="close">Fertig</button></div>`);
+  <div class="mu" style="margin-top:12px">Bei Google Drive liegen die Daten in einer versteckten App-Datei in Ihrem eigenen Drive. Nur Sie und diese App haben Zugriff. Bei „Nur dieses Gerät“ verlassen die Daten das Gerät nie.<br>Gmail-Zugriff: ${hasGmail()?'erlaubt – Mails werden nur auf diesem Gerät gelesen, nichts wird weitergegeben':'nicht erteilt (wird beim ersten „In Gmail suchen“ angefragt)'}.</div>
+  <div class="f" style="justify-content:space-between;margin-top:14px"><span class="mu">Version 2.1 · 14.12.2026</span><button class="b" data-act="close">Fertig</button></div>`);
 }
 /* ---------- Logik ---------- */
 const bedOf=a=>Object.values(S.bed).filter(b=>b.anlass===a);
@@ -317,7 +364,8 @@ function giftHtml(g0){
   <div class="f"><button class="b" data-act="paste">📋 Einfügen</button>${TOUCH?'':'<label class="mu">oder .eml-Datei<input type="file" id="mailf" accept=".eml,.txt,message/rfc822,text/plain"></label>'}</div>
   <textarea id="mailtx" rows="${TOUCH?3:5}" style="width:100%;font:inherit;padding:7px;border:1px solid var(--bd);border-radius:4px" placeholder="Hier erscheint der Mail-Text"></textarea>
   <div class="f"><button class="b" data-act="mailgo" data-v="${id}">Auslesen</button><button class="o" data-act="mail" data-v="">Abbrechen</button><span class="mu" id="pmsg"></span></div></div>`:''}
-  <div class="f"><button class="o" data-act="mail" data-v="${id}">✉ E-Mail hinzufügen</button>${safeUrl(g.link)?`<a href="${esc(g.link)}" target="_blank" rel="noopener">Shop öffnen</a>`:''}${safeUrl(g.track)?`<a href="${esc(g.track)}" target="_blank" rel="noopener">Sendung verfolgen</a>`:''}
+  ${(g.mails||[]).length?`<div class="mu" style="margin:4px 0">📧 ${g.mails.map(x=>`<a href="${esc(safeUrl(x.link))}" target="_blank" rel="noopener">${esc(x.subj)}</a>`).join(' · ')}</div>`:''}
+  <div class="f"><button class="b" data-act="gsearch" data-v="${id}">📧 In Gmail suchen</button><button class="o" data-act="mail" data-v="${id}">📋 Mail-Text einfügen</button>${safeUrl(g.link)?`<a href="${esc(g.link)}" target="_blank" rel="noopener">Shop öffnen</a>`:''}${safeUrl(g.track)?`<a href="${esc(g.track)}" target="_blank" rel="noopener">Sendung verfolgen</a>`:''}
   <button class="d" data-act="delg" data-v="${id}">${armDel===g.id?'Wirklich löschen?':'Löschen'}</button></div></div>`;
 }
 function anlassSelect(){
@@ -375,8 +423,8 @@ function todos(){
       else add(2,n+': Wunsch eintragen','bed',b.id);
     }
     gs.filter(byMe).forEach(g=>{const t='„'+(g.titel||'Geschenk')+'“';
-      if(g.status==='idee')add(3,n+': '+t+' bestellen','bed',b.id,bb,g.link&&safeUrl(g.link),'zum Shop',[B('✓ bestellt','gesch',g.id,'status','bestellt')]);
-      else if(g.status==='bestellt'||g.status==='versandt')add(5,n+': '+t+' ist unterwegs','bed',b.id,'',safeUrl(g.track),'Sendung verfolgen',[B('✓ eingetroffen','gesch',g.id,'status','geliefert')]);
+      if(g.status==='idee')add(3,n+': '+t+' bestellen','bed',b.id,bb,g.link&&safeUrl(g.link),'zum Shop',[B('✓ bestellt','gesch',g.id,'status','bestellt'),{l:'📧 Bestellmail',act:'gsearch',v:g.id}]);
+      else if(g.status==='bestellt'||g.status==='versandt')add(5,n+': '+t+' ist unterwegs','bed',b.id,'',safeUrl(g.track),'Sendung verfolgen',[B('✓ eingetroffen','gesch',g.id,'status','geliefert'),{l:'📧 Versandmail',act:'gsearch',v:g.id}]);
       else if(g.status==='geliefert')add(4,n+': '+t+' verpacken','bed',b.id,A.datum,'','',[B('✓ verpackt','gesch',g.id,'status','verpackt')])});
     if(b.kanal==='karte'&&b.gstat!=='verschickt')add(4,n+': Karte '+(b.gstat==='geschrieben'?'verschicken':'schreiben'),'bed',b.id,kb,'','',[b.gstat==='geschrieben'?B('✓ verschickt','bed',b.id,'gstat','verschickt'):B('✓ geschrieben','bed',b.id,'gstat','geschrieben')]);
     if(['whatsapp','email','anruf'].includes(b.kanal)&&b.gstat!=='verschickt')add(6,n+': '+KANAL[b.kanal]+' zum Anlass','bed',b.id,A.datum,b.kanal==='whatsapp'?wa(p.tel,''):'','WhatsApp öffnen',[B('✓ erledigt','bed',b.id,'gstat','verschickt')]);
@@ -452,7 +500,7 @@ function newBed(anlass,pid,src){
 
 /* ---------- E-Mail-Auswertung ---------- */
 function qp(x){return x.replace(/=\r?\n/g,'').replace(/(=[0-9A-F]{2})+/gi,m=>{try{return new TextDecoder().decode(new Uint8Array(m.slice(1).split('=').map(h=>parseInt(h,16))))}catch(e){return m}})}
-function b64(x){try{const b=atob(x.replace(/\s/g,''));return new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0)))}catch(e){return ''}}
+function b64(x){let b;try{b=atob(x.replace(/\s/g,''))}catch(e){return ''}try{return new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0)))}catch(e){try{return decodeURIComponent(escape(b))}catch(e2){return b}}}
 function hdrDec(x){return (x||'').replace(/=\?[^?]+\?([BQ])\?([^?]*)\?=/gi,(m,e,t)=>e.toUpperCase()==='B'?b64(t):qp(t.replace(/_/g,' ')))}
 function mailText(raw){
   if(!/^(Subject|From|Received|Return-Path|MIME-Version):/im.test(raw.slice(0,3000)))return{subj:'',body:raw};
@@ -466,8 +514,8 @@ function mailText(raw){
   return{subj,body:out||raw};
 }
 const CARR=[['DHL',/\bDHL\b/i,n=>'https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode='+n],['DPD',/\bDPD\b/i,n=>'https://tracking.dpd.de/status/de_DE/parcel/'+n],['UPS',/\bUPS\b/,n=>'https://www.ups.com/track?loc=de_DE&tracknum='+n],['GLS',/\bGLS\b/,n=>'https://gls-group.com/DE/de/paketverfolgung?match='+n],['Hermes',/Hermes/i,null]];
-function parseMail(raw){
-  const{subj,body}=mailText(raw),t=subj+'\n'+body,r={subj};
+function parseMail(raw,pre){
+  const{subj,body}=pre||mailText(raw),t=subj+'\n'+body,r={subj};
   const link=(t.match(/https:\/\/[^\s"'<>]*(track|sendung|verfolg|parcel|paket)[^\s"'<>]*/i)||[])[0];
   let nr=(t.match(/\b1Z[0-9A-Z]{16}\b/)||[])[0]||(t.match(/(?:Sendungs|Tracking|Paket|Trackings?)[- ]?(?:nummer|nr\.?|ID|code)\s*[:#]?\s*([A-Z0-9]{8,35})/i)||[])[1];
   const c=CARR.find(x=>x[1].test(t));r.carrier=c?c[0]:'';r.nr=nr||'';
@@ -478,13 +526,14 @@ function parseMail(raw){
   return r;
 }
 const readF=f=>f.text?f.text():new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsText(f)});
-function applyMail(id,raw){
-  const g=norm(S.gesch[id]),r=parseMail(raw),o=Object.assign({},g),k=Object.keys(STAT),f=[];
+function applyMail(id,raw,pre){
+  const g=norm(S.gesch[id]),r=parseMail(raw,pre),o=Object.assign({},g),k=Object.keys(STAT),f=[];
   if(r.status&&k.indexOf(r.status)>k.indexOf(g.status)){o.status=r.status;f.push('Status '+STAT[r.status])}
   if(r.track&&!safeUrl(g.track)){o.track=r.track;f.push('Tracking '+(r.carrier||'')+' '+(r.nr||''))}
   if(r.bestnr&&!g.bestnr){o.bestnr=r.bestnr;f.push('Bestellnr. '+r.bestnr)}
   if(r.betrag&&!g.ist){o.ist=r.betrag;f.push('Betrag '+eur(r.betrag))}
   const d=new Date().toLocaleDateString('de-DE');
+  if(pre&&pre.link){o.mails=(g.mails||[]).filter(x=>x.link!==pre.link).concat({link:pre.link,subj:(pre.subj||'Mail').slice(0,80),date:pre.date}).slice(-10)}
   o.verlauf=(g.verlauf||[]).concat(d+': '+(r.subj?r.subj.slice(0,80)+' – ':'E-Mail – ')+(f.length?f.join(', '):'nichts Neues erkannt')).slice(-12);
   put('gesch',o);
 }
@@ -511,6 +560,11 @@ document.addEventListener('click',ev=>{
       if(c==='bed'&&f==='wstat'){if(o.gmod==='offen')o.gmod='ja';if(x==='gefragt')o.wdat=iso(new Date())}put(c,o);render();break}
     case 'paste':{const ta=$('#mailtx'),m=$('#pmsg');(navigator.clipboard&&navigator.clipboard.readText?navigator.clipboard.readText():Promise.reject()).then(x=>{ta.value=x;if(m)m.textContent=x.trim()?'Eingefügt – jetzt „Auslesen“':'Zwischenablage ist leer'}).catch(()=>{ta.focus();if(m)m.textContent='Bitte lange ins Feld tippen → „Einfügen“'});break}
     case 'pickmail':{const tx=sessionStorage.getItem('ab.share')||'';try{sessionStorage.removeItem('ab.share')}catch(e){}if(tx){applyMail(v,tx);dlgBed(S.gesch[v].bed)}break}
+    case 'gsearch':gErr='';gRes=null;if(!needGmail(v))gSearch(v,gQuery(norm(S.gesch[v])));break;
+    case 'gsearch2':gSearch(v,$('#gq').value.trim());break;
+    case 'grelogin':gErr='';login(true,SCOPE+' '+GSCOPE,'gmail:'+v).then(()=>gSearch(v,gQuery(norm(S.gesch[v])))).catch(()=>{gErr='Anmeldung nicht abgeschlossen.';dlgGmail(v)});break;
+    case 'gpick':gPick(t.dataset.g,v);break;
+    case 'gback':dlgBed(S.gesch[v].bed);break;
     case 'wun2g':{const b=S.bed[v];if(!b||!b.wunsch)return;if(b.gmod!=='ja')put('bed',Object.assign({},b,{gmod:'ja'}));
       put('gesch',{id:uid(),bed:v,titel:b.wunsch,status:'idee',plan:'',ist:'',link:'',track:'',teil:'prozent',besorger:'ich',schenker:[{p:'ich',w:'100',bez:false}]});
       if(d.open)dlgBed(v);else render();break}
