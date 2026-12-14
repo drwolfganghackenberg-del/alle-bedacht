@@ -43,6 +43,11 @@ dialog .hd{background:var(--p);color:#fff;padding:12px 16px;font-weight:500;disp
 dialog .hd button{background:none;border:0;color:#fff;font-size:20px;cursor:pointer}
 dialog .bd{padding:14px 16px;max-height:75vh;overflow:auto}
 .gift{border:1px solid var(--bd);border-radius:6px;padding:8px;margin:8px 0}
+.pr{padding:10px 4px;border-bottom:1px solid var(--bd)}.pr:last-child{border:0}
+.pt{display:flex;align-items:center;gap:10px}.pt b{flex:1;font-weight:500;cursor:pointer}
+.ps{margin:4px 0 6px 58px;line-height:1.35}.pc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-left:58px}.pc select{width:100%}
+.sm{padding:4px 10px!important;font-size:13px!important}
+input[type=checkbox]{width:22px;height:22px;flex:none}
 h3{margin:4px 0 8px;font-size:16px;font-weight:500}
 .msg{padding:10px;color:var(--mu)}
 a{color:var(--p)}
@@ -67,11 +72,14 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now()+''+Math.random()).replace(/-/g,'');
 const eur=n=>(Number(n)||0).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 const safeUrl=u=>/^https:\/\//i.test(u||'')?u:'';
-const KANAL={offen:'– offen –',karte:'Karte',whatsapp:'WhatsApp',email:'E-Mail',anruf:'Anruf',keiner:'Kein Gruß'};
+const KANAL={offen:'? bitte wählen',karte:'Karte',whatsapp:'WhatsApp',email:'E-Mail',anruf:'Anruf',keiner:'Kein Gruß'};
 const GSTAT={offen:'offen',geschrieben:'geschrieben',verschickt:'verschickt'};
+const GSHORT={offen:'🎁 ? wählen',ja:'🎁 Geschenk',keins:'🎁 kein Geschenk'},KSHORT={offen:'✉ ? wählen',karte:'✉ Karte',whatsapp:'✉ WhatsApp',email:'✉ E-Mail',anruf:'✉ Anruf',keiner:'✉ kein Gruß'};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+let showAll=false;
 const ASTAT={offen:'offen',arbeit:'in Arbeit',erledigt:'erledigt'};
 const fd=d=>d?new Date(d+'T00:00:00').toLocaleDateString('de-DE'):'';
-const GMOD={offen:'– offen –',ja:'Ja',keins:'Kein Geschenk'};
+const GMOD={offen:'? bitte wählen',ja:'Ja',keins:'Kein Geschenk'};
 const STAT={idee:'Idee',bestellt:'Bestellt',versandt:'Versandt (unterwegs)',geliefert:'Geliefert',verpackt:'Verpackt',verschenkt:'Verschenkt'};
 
 /* ---------- Speicher: lokal + Google Drive ---------- */
@@ -95,15 +103,18 @@ function merge(r){
   });
 }
 function loadGis(){return gisP||(gisP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=()=>{gisP=null;rej(new Error('gis'))};document.head.appendChild(s)}))}
+let tc=null,pend=null;
+function initTC(){if(tc||!CFG.googleClientId||!window.google||!google.accounts)return;
+  tc=google.accounts.oauth2.initTokenClient({client_id:CFG.googleClientId,scope:'https://www.googleapis.com/auth/drive.appdata',
+    callback:r=>{const p=pend;pend=null;if(r.error){p&&p.rej(new Error(r.error));return}tok=r.access_token;tokExp=Date.now()+(Number(r.expires_in)-120)*1000;LS.set('ab.tok',JSON.stringify({tok,exp:tokExp}));p&&p.res()},
+    error_callback:e=>{const p=pend;pend=null;p&&p.rej(new Error(e&&e.type||'popup'))}})}
+function ask(first){return new Promise((res,rej)=>{pend={res,rej};tc.requestAccessToken({prompt:first?'consent':''})})}
 function login(first){
   if(!CFG.googleClientId)return Promise.reject(new Error('noid'));
-  return loadGis().then(()=>new Promise((res,rej)=>{
-    const tc=google.accounts.oauth2.initTokenClient({client_id:CFG.googleClientId,scope:'https://www.googleapis.com/auth/drive.appdata',
-      callback:r=>{if(r.error){rej(new Error(r.error));return}tok=r.access_token;tokExp=Date.now()+(Number(r.expires_in)-120)*1000;LS.set('ab.tok',JSON.stringify({tok,exp:tokExp}));res()},
-      error_callback:e=>rej(new Error(e&&e.type||'popup'))});
-    tc.requestAccessToken({prompt:first?'consent':''});
-  }));
+  if(tc)return ask(first);
+  return loadGis().then(()=>{initTC();return ask(first)});
 }
+document.addEventListener('click',()=>{if(mode==='drive'&&tc&&!pend&&!tokOk())ask(false).then(sync).catch(()=>{})},true);
 async function gf(u,o={}){o.headers=Object.assign({Authorization:'Bearer '+tok},o.headers||{});const r=await fetch(API+u,o);if(r.status===401){tok=null;LS.del('ab.tok');throw new Error('401')}if(!r.ok)throw new Error(String(r.status));return r}
 async function sync(){
   if(mode!=='drive')return;if(!tokOk()){setSync('login');return}
@@ -124,7 +135,7 @@ async function sync(){
 }
 function initStore(){
   loadLocal();ready=true;setSync(mode==='drive'?(tokOk()?'busy':'login'):'lokal');render();
-  if(mode==='drive'&&tokOk())sync();
+  if(mode==='drive'){loadGis().then(initTC).catch(()=>{});if(tokOk())sync()}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
   setInterval(()=>{if(!document.hidden)sync()},60000);
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -161,10 +172,10 @@ function eval_(b){
   const gs=giftsOf(b.id),mine=gs.filter(isMine),own=gs.filter(byMe),o=[];
   const gEnt=b.gmod==='keins'||(b.gmod==='ja'&&mine.length>0);
   const kEnt=b.kanal&&b.kanal!=='offen';
-  if(b.gmod!=='keins'&&!gEnt)o.push('Geschenk fehlt');
+  if(b.gmod!=='keins'&&!gEnt)o.push(b.gmod==='offen'?'Geschenk festlegen':!b.wunsch?'Wunsch fehlt':'Geschenk fehlt');
   const idee=own.filter(g=>g.status==='idee').length,unt=own.filter(g=>g.status==='bestellt'||g.status==='versandt').length,gel=own.filter(g=>g.status==='geliefert').length;
   if(idee)o.push(idee+' nicht bestellt');if(unt)o.push(unt+' unterwegs');if(gel)o.push(gel+' nicht verpackt');
-  if(!kEnt)o.push('Gruß offen');else if(b.kanal!=='keiner'&&b.gstat!=='verschickt')o.push(KANAL[b.kanal]+' '+(b.gstat==='geschrieben'?'nicht verschickt':'nicht geschrieben'));
+  if(!kEnt)o.push('Gruß festlegen');else if(b.kanal!=='keiner'&&b.gstat!=='verschickt')o.push(KANAL[b.kanal]+' '+(b.gstat==='geschrieben'?'nicht verschickt':'nicht geschrieben'));
   const sum=gs.reduce((s,g)=>s+myShare(g),0),bud=Number(b.budget)||0;
   if(bud&&sum>bud)o.push('Budget überschritten');
   const gDone=(b.gmod==='keins'||mine.length)&&own.every(g=>g.status==='verpackt'||g.status==='verschenkt');
@@ -189,10 +200,15 @@ const aufgOf=a=>Object.values(S.aufg).filter(x=>x.anlass===a);
 function vBesorg(){
   if(!cur)return vCockpit();
   const gs=Object.values(S.gesch).filter(g=>(S.bed[g.bed]||{}).anlass===cur&&g.status!=='verschenkt');
-  const row=g=>`<div class="row" data-act="bed" data-v="${esc(g.bed)}"><div class="grow"><div>${esc(gInfo(g))}</div><div class="mu">${esc('von '+shares(g).map(s=>pn(s.p)).join(', ')+' · '+eur(cost(g)))}</div></div>
-  ${safeUrl(g.track)?`<a href="${esc(g.track)}" target="_blank" rel="noopener">Tracking</a>`:''}<select data-c="gesch" data-i="${esc(g.id)}" data-f="status">${opts(STAT,g.status)}</select></div>`;
+  const row=g=>`<div class="pr"><div class="pt"><b data-act="bed" data-v="${esc(g.bed)}">${esc(gInfo(g))}</b><button class="o sm" data-act="bed" data-v="${esc(g.bed)}">Details</button></div>
+  <div class="mu" style="margin:4px 0 6px">${esc('von '+shares(g).map(s=>pn(s.p)).join(', ')+' · '+eur(cost(g)))}${safeUrl(g.track)?` · <a href="${esc(g.track)}" target="_blank" rel="noopener">Sendung verfolgen</a>`:''}</div>
+  <select data-c="gesch" data-i="${esc(g.id)}" data-f="status" style="width:100%">${opts(STAT,g.status)}</select></div>`;
   const me=gs.filter(byMe),ot=gs.filter(g=>!byMe(g)&&isMine(g));
-  return `<div class="card"><div class="f">${anlassSelect()}</div><h3>Ich besorge (${me.length})</h3>${me.map(row).join('')||'<div class="mu">Nichts offen.</div>'}</div>
+  const pp=Object.values(S.personen).sort((x,y)=>x.name.localeCompare(y.name));
+  return `<div class="card"><div class="f">${anlassSelect()}</div><h3>Neue Besorgung</h3>
+  <div class="f"><label style="flex:1;min-width:160px">Was<input id="bw" placeholder="z. B. Buch"></label><label>Für wen<select id="bf">${pp.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>
+  <label>Von wem<select id="bv">${pOpts('ich')}</select></label><label>Preis €<input id="bp" type="number" min="0" step="0.01" style="width:90px"></label><button class="b" data-act="addbes">Anlegen</button></div>
+  ${pp.length?'':'<div class="mu">Erst unter „Personen“ jemanden anlegen.</div>'}</div><div class="card"><h3>Ich besorge (${me.length})</h3>${me.map(row).join('')||'<div class="mu">Nichts offen.</div>'}</div>
   <div class="card"><h3>Andere besorgen für mich mit (${ot.length})</h3>${ot.map(g=>`<div class="row" data-act="bed" data-v="${esc(g.bed)}"><div class="grow"><div>${esc(gInfo(g))}</div><div class="mu">${esc('besorgt von '+pn(norm(g).besorger)+' · mein Anteil '+eur(myShare(g)))}</div></div></div>`).join('')||'<div class="mu">Nichts.</div>'}</div>`;
 }
 function vGeld(){
@@ -220,7 +236,7 @@ function vAufg(){
   const l=aufgOf(cur).sort((x,y)=>(x.status==='erledigt')-(y.status==='erledigt')||(x.frist||'9').localeCompare(y.frist||'9'));
   return `<div class="card"><div class="f">${anlassSelect()}</div><h3>Neue Aufgabe</h3><div class="f"><label>Was<input id="atx" placeholder="z. B. Hotel buchen"></label><label>Wer<select id="awer">${pOpts('ich')}</select></label><label>Bis<input id="afr" type="date"></label><button class="b" data-act="addaufg">Anlegen</button></div></div>
   <div class="card"><h3>Aufgaben (${l.filter(x=>x.status!=='erledigt').length} offen)</h3>${l.map(x=>{const d=daysTo(x.frist),late=d!==null&&d<0&&x.status!=='erledigt';
-   return `<div class="row" data-act="aufg" data-v="${esc(x.id)}"><span class="dot ${x.status==='erledigt'?'gruen':late?'rot':'gelb'}"></span><div class="grow"><div>${esc(x.titel)}</div><div class="mu"${late?' style="color:var(--rot)"':''}>${esc([pn(x.wer),x.frist?'bis '+fd(x.frist):'',cost(x)?eur(cost(x)):''].filter(Boolean).join(' · '))}</div></div><select data-c="aufg" data-i="${esc(x.id)}" data-f="status">${opts(ASTAT,x.status)}</select></div>`}).join('')||'<div class="mu">Noch keine Aufgaben.</div>'}</div>`;
+   return `<div class="row" data-act="aufg" data-v="${esc(x.id)}"><span class="dot ${x.status==='erledigt'?'gruen':late?'rot':'gelb'}"></span><div class="grow"><div>${esc(x.titel)}</div><div class="mu"${late?' style="color:var(--rot)"':''}>${esc([pn(x.wer),x.frist?'bis '+fd(x.frist):'',cost(x)?eur(cost(x)):''].filter(Boolean).join(' · '))}</div><select data-c="aufg" data-i="${esc(x.id)}" data-f="status" style="margin-top:6px">${opts(ASTAT,x.status)}</select></div></div>`}).join('')||'<div class="mu">Noch keine Aufgaben.</div>'}</div>`;
 }
 function dlgAufg(id){
   const x=norm(S.aufg[id]);if(!S.aufg[id])return;const at=f=>`data-c="aufg" data-i="${esc(id)}" data-f="${f}"`;
@@ -271,7 +287,7 @@ function anlassSelect(){
   return '<select data-act="pick">'+l.map(a=>`<option value="${esc(a.id)}"${a.id===cur?' selected':''}>${esc(a.name)}</option>`).join('')+'</select>';
 }
 function vCockpit(){
-  if(!cur)return '<div class="card">Noch kein Anlass angelegt. <button class="b" data-act="tab" data-v="anlaesse">Anlass anlegen</button></div>';
+  if(!cur)return '<div class="card"><h3>Willkommen bei „Alle bedacht“</h3><div class="mu">Schritt 1: Legen Sie den ersten Anlass an, z. B. „Weihnachten 2026“. Personen fügen Sie danach direkt hier im Cockpit hinzu.</div></div>'+vAnlaesse();
   const A=S.anlaesse[cur],bs=bedOf(cur).map(b=>({b,e:eval_(b)}));
   const ord={rot:0,gelb:1,gruen:2};bs.sort((x,y)=>ord[x.e.a]-ord[y.e.a]||pname(x.b).localeCompare(pname(y.b)));
   const n={rot:0,gelb:0,gruen:0};bs.forEach(x=>n[x.e.a]++);
@@ -287,19 +303,46 @@ function vCockpit(){
   <span class="chip">${nb} nicht bestellt</span><span class="chip">${unter} unterwegs</span><span class="chip">${bs.length} Personen</span><span class="chip">${au.filter(x=>x.status!=='erledigt').length} Aufgaben offen</span></div>
   ${bud?`<div class="mu" style="margin-top:8px">Budget: ${eur(sum)} von ${eur(bud)}</div><div class="bar${sum>bud?' over':''}"><i style="width:${Math.min(100,sum/bud*100)}%"></i></div>`:`<div class="mu" style="margin-top:8px">Ausgaben: ${eur(sum)}</div>`}
   </div>
+  ${todoCard()}
   <div class="card"><h3>Planung: Wer wird bedacht?</h3>
-  <div class="mu" style="margin-bottom:6px">Haken = bei diesem Anlass dabei. Auf den Namen tippen für Geschenk-Details.</div>
+  <div class="mu" style="margin-bottom:6px">Haken setzen = bei diesem Anlass dabei. Dann Geschenk und Gruß wählen. „Details“ für Wunsch, Preis, Mitschenker und Tracking.</div>
   ${plan()}
   <div class="f" style="margin-top:10px"><input id="qp" placeholder="Neue Person"><button class="o" data-act="qadd">Hinzufügen</button>${frei.length?'<button class="o" data-act="addall">Alle anhaken</button>':''}</div></div>`;
 }
 function plan(){
   const ps=Object.values(S.personen).sort((x,y)=>x.name.localeCompare(y.name)),bm={};bedOf(cur).forEach(b=>bm[b.person]=b);
-  const ord={rot:0,gelb:1,gruen:2};
   return ps.map(p=>{const b=bm[p.id],e=b?eval_(b):null;
-    return `<div class="row" style="cursor:default;flex-wrap:wrap"><input type="checkbox" data-dabei="${esc(p.id)}"${b?' checked':''} style="width:22px;height:22px">
-    ${e?`<span class="dot ${e.a}"></span>`:'<span class="dot" style="background:var(--bd)"></span>'}
-    <div class="grow" ${b?`data-act="bed" data-v="${esc(b.id)}" style="cursor:pointer"`:''}><div>${esc(p.name)}</div>${e?`<div class="mu">${esc(e.o.join(' · ')||'alles erledigt')}${e.sum?' · '+eur(e.sum):''}</div>`:''}</div>
-    ${b?`<label>Geschenk<select data-c="bed" data-i="${esc(b.id)}" data-f="gmod">${opts(GMOD,b.gmod)}</select></label><label>Gruß<select data-c="bed" data-i="${esc(b.id)}" data-f="kanal">${opts(KANAL,b.kanal)}</select></label>`:''}</div>`}).join('')||'<div class="mu">Noch keine Personen. Unten eintragen.</div>';
+    return `<div class="pr"><div class="pt"><input type="checkbox" data-dabei="${esc(p.id)}"${b?' checked':''} aria-label="dabei">
+    <span class="dot ${e?e.a:''}"${e?'':' style="background:var(--bd)"'}></span><b ${b?`data-act="bed" data-v="${esc(b.id)}"`:''}>${esc(p.name)}</b>
+    ${b?`<button class="o sm" data-act="bed" data-v="${esc(b.id)}">Details</button>`:''}</div>
+    ${e?`<div class="mu ps">${esc(e.o.join(' · ')||'✔ alles erledigt')}${e.sum?' · '+eur(e.sum):''}</div>
+    <div class="pc"><select data-c="bed" data-i="${esc(b.id)}" data-f="gmod">${opts(GSHORT,b.gmod)}</select><select data-c="bed" data-i="${esc(b.id)}" data-f="kanal">${opts(KSHORT,b.kanal)}</select></div>`:''}</div>`}).join('')||'<div class="mu">Noch keine Personen. Unten eintragen.</div>';
+}
+const wa=(tel,t)=>{let n=String(tel||'').replace(/[^\d+]/g,'');if(n.startsWith('+'))n=n.slice(1);else if(n.startsWith('00'))n=n.slice(2);else if(n.startsWith('0'))n='49'+n.slice(1);return n?'https://wa.me/'+n+(t?'?text='+encodeURIComponent(t):''):''};
+function frist(A,k,off){if(A[k])return A[k];if(!A.datum)return '';const d=new Date(A.datum+'T00:00:00');d.setDate(d.getDate()-off);return iso(d)}
+function todos(){
+  const A=S.anlaesse[cur];if(!A)return [];const T=[],bb=frist(A,'bestellbis',7),kb=frist(A,'kartenbis',5);
+  const add=(prio,txt,act,v,fr,link,lt)=>T.push({prio,txt,act,v,fr:fr||'',link:link||'',lt:lt||''});
+  bedOf(cur).forEach(b=>{const n=pname(b),p=S.personen[b.person]||{},gs=giftsOf(b.id),mine=gs.filter(isMine);
+    if(b.gmod==='offen'||b.kanal==='offen')add(1,n+': Geschenk und Gruß festlegen','bed',b.id);
+    if(b.gmod==='ja'&&!mine.length){if(!b.wunsch)add(2,n+': Wunsch erfragen','bed',b.id,'',wa(p.tel,'Hallo '+n+', was wünschst du dir zu '+A.name+'?'),'per WhatsApp fragen');else add(3,n+': Geschenk besorgen – Wunsch: '+b.wunsch,'bed',b.id,bb)}
+    gs.filter(byMe).forEach(g=>{const t='„'+(g.titel||'Geschenk')+'“';
+      if(g.status==='idee')add(3,n+': '+t+' bestellen','bed',b.id,bb);
+      else if(g.status==='bestellt'||g.status==='versandt')add(5,n+': '+t+' ist unterwegs','bed',b.id,'',safeUrl(g.track),'Sendung verfolgen');
+      else if(g.status==='geliefert')add(4,n+': '+t+' verpacken','bed',b.id,A.datum)});
+    if(b.kanal==='karte'&&b.gstat!=='verschickt')add(4,n+': Karte '+(b.gstat==='geschrieben'?'verschicken':'schreiben'),'bed',b.id,kb);
+    if(['whatsapp','email','anruf'].includes(b.kanal)&&b.gstat!=='verschickt')add(6,n+': '+KANAL[b.kanal]+' zum Anlass','bed',b.id,A.datum,b.kanal==='whatsapp'?wa(p.tel,''):'','WhatsApp öffnen');
+  });
+  aufgOf(cur).filter(x=>x.status!=='erledigt'&&(x.wer==='ich'||(x.frist&&daysTo(x.frist)<0))).forEach(x=>add(3,(x.wer==='ich'?'Aufgabe: ':pn(x.wer)+' (überfällig): ')+x.titel,'aufg',x.id,x.frist));
+  const by={};posten().filter(x=>!x.bez&&anl(x.g)===cur).forEach(x=>by[x.wer]=(by[x.wer]||0)+x.r*x.amt);
+  Object.entries(by).forEach(([k,v])=>{if(v>0.004)add(7,pn(k)+' schuldet mir '+eur(v),'tab','geld');else if(v<-0.004)add(7,'Ich schulde '+pn(k)+' '+eur(-v),'tab','geld')});
+  T.forEach(t=>t.late=!!(t.fr&&daysTo(t.fr)<0));
+  return T.sort((a,b)=>(b.late-a.late)||(a.prio-b.prio)||(a.fr||'9').localeCompare(b.fr||'9'));
+}
+function todoCard(){
+  const td=todos(),sh=showAll?td:td.slice(0,8);
+  return `<div class="card"><h3>Was ist noch zu tun? (${td.length})</h3>${td.length?sh.map(t=>`<div class="row" data-act="${t.act}" data-v="${esc(t.v)}"><span class="dot ${t.late?'rot':'gelb'}"></span><div class="grow"><div>${esc(t.txt)}</div>${t.fr?`<div class="mu"${t.late?' style="color:var(--rot)"':''}>${t.late?'überfällig seit ':'bis '}${fd(t.fr)}</div>`:''}${t.link?`<a href="${esc(t.link)}" target="_blank" rel="noopener">${esc(t.lt)}</a>`:''}</div></div>`).join(''):'<div class="mu">Nichts mehr offen – alle bedacht.</div>'}
+  ${td.length>8&&!showAll?'<button class="o" data-act="more">Alle '+td.length+' anzeigen</button>':''}</div>`;
 }
 function vPersonen(){
   const l=Object.values(S.personen).sort((x,y)=>x.name.localeCompare(y.name));
@@ -321,6 +364,7 @@ function dlgBed(id){
   <h3>Gruß</h3><div class="f"><label>Weg<select data-c="bed" data-i="${esc(id)}" data-f="kanal">${opts(KANAL,b.kanal)}</select></label>
   <label>Status<select data-c="bed" data-i="${esc(id)}" data-f="gstat">${opts(GSTAT,b.gstat)}</select></label></div>
   <h3>Geschenk</h3><div class="f"><label>Geschenk?<select data-c="bed" data-i="${esc(id)}" data-f="gmod">${opts(GMOD,b.gmod)}</select></label>
+  <label style="flex:1;min-width:200px">Wunsch<input value="${esc(b.wunsch||'')}" data-c="bed" data-i="${esc(id)}" data-f="wunsch" placeholder="Was wünscht sich die Person?"></label>
   <label>Budget € für diese Person<input type="number" min="0" value="${esc(b.budget||'')}" data-c="bed" data-i="${esc(id)}" data-f="budget" style="width:130px"></label>
   <span class="mu">verplant: ${eur(e.sum)}</span></div>
   <span class="mu">Fürs Budget zählt nur mein Anteil. Auch Geschenke anderer, die ich besorge, hier erfassen.</span>
@@ -343,6 +387,9 @@ function dlgA(id){
   openDlg(a.name,`<div class="f"><label>Name<input value="${esc(a.name)}" data-c="anlaesse" data-i="${esc(id)}" data-f="name"></label>
   <label>Datum<input type="date" value="${esc(a.datum||'')}" data-c="anlaesse" data-i="${esc(id)}" data-f="datum"></label>
   <label>Gesamtbudget €<input type="number" min="0" value="${esc(a.budget||'')}" data-c="anlaesse" data-i="${esc(id)}" data-f="budget" style="width:120px"></label></div>
+  <div class="f"><label>Bestellen bis<input type="date" value="${esc(frist(a,'bestellbis',7))}" data-c="anlaesse" data-i="${esc(id)}" data-f="bestellbis"></label>
+  <label>Karten verschicken bis<input type="date" value="${esc(frist(a,'kartenbis',5))}" data-c="anlaesse" data-i="${esc(id)}" data-f="kartenbis"></label></div>
+  <div class="mu">Fristen werden automatisch vorgeschlagen (7 bzw. 5 Tage vor dem Anlass) und erscheinen unter „Was ist noch zu tun?“.</div>
   <div class="f"><button class="o" data-act="aktiv" data-v="${esc(id)}">Im Cockpit anzeigen</button></div>
   ${andere.length?`<h3>Personen übernehmen</h3><div class="f"><select id="src">${andere.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select><button class="o" data-act="copy" data-v="${esc(id)}">Personen, Gruß-Weg und Budget übernehmen</button></div>`:''}
   <div class="f" style="justify-content:space-between;margin-top:14px"><button class="d" data-act="dela" data-v="${esc(id)}">${armDel===id?'Wirklich löschen (inkl. Zuordnungen)?':'Anlass löschen'}</button><button class="b" data-act="close">Fertig</button></div>`);
@@ -409,6 +456,11 @@ document.addEventListener('click',ev=>{
     case 'adda':{const n=$('#an').value.trim();if(!n)return;const o={id:uid(),name:n,datum:$('#ad').value,budget:$('#ab').value};put('anlaesse',o);cur=o.id;try{localStorage.setItem('ab.cur',cur)}catch(e){}render();break}
     case 'addbed':newBed(cur,$('#addp').value);render();break;
     case 'qadd':{const n=$('#qp').value.trim();if(!n)return;const o={id:uid(),name:n,kanal:'offen',gstd:'offen'};put('personen',o);newBed(cur,o.id);render();break}
+    case 'more':showAll=true;render();break;
+    case 'addbes':{const w=$('#bw').value.trim(),f=$('#bf')&&$('#bf').value,v=$('#bv').value;if(!w||!f)return;let b=bedOf(cur).find(x=>x.person===f);const p=S.personen[f]||{};
+      if(!b){b={id:uid(),anlass:cur,person:f,kanal:v==='ich'?(p.kanal||'offen'):'keiner',gstat:'offen',gmod:v==='ich'?'ja':'keins',budget:''};put('bed',b)}
+      else if(v==='ich'&&b.gmod!=='ja')put('bed',Object.assign({},b,{gmod:'ja'}));
+      put('gesch',{id:uid(),bed:b.id,titel:w,status:'idee',plan:$('#bp').value,ist:'',link:'',track:'',teil:'prozent',besorger:'ich',schenker:[{p:v,w:'100',bez:false}]});render();break}
     case 'addall':Object.keys(S.personen).forEach(p=>newBed(cur,p));render();break;
     case 'addg':put('gesch',{id:uid(),bed:v,titel:'',status:'idee',plan:'',ist:'',link:'',track:''});dlgBed(v);break;
     case 'delg':{const g=S.gesch[v];if(arm(v))drop('gesch',v);dlgBed(g.bed);break}
@@ -442,7 +494,7 @@ document.addEventListener('change',ev=>{
     if(t.checked)newBed(cur,pid);else if(b){if(giftsOf(b.id).length){t.checked=true;t.closest('.row').querySelector('.mu')&&(t.closest('.row').querySelector('.mu').textContent='Erst die Geschenke dieser Person löschen.');return}drop('bed',b.id)}
     render();return}
   if(t.id&&t.id.startsWith('st_')){dlgStand();return}
-  if(t.name==='md'){mode=t.value;LS.set('ab.mode',mode);setSync(mode==='drive'?(tokOk()?'busy':'login'):'lokal');if(mode==='drive')sync();dlgSett();return}
+  if(t.name==='md'){mode=t.value;LS.set('ab.mode',mode);if(mode==='drive')loadGis().then(initTC).catch(()=>{});setSync(mode==='drive'?(tokOk()?'busy':'login'):'lokal');if(mode==='drive')sync();dlgSett();return}
   if(t.dataset.act==='pick'){cur=t.value;try{localStorage.setItem('ab.cur',cur)}catch(e){}render();return}
   const c=t.dataset.c,i=t.dataset.i,f=t.dataset.f;if(!c||!S[c][i])return;
   let o;
