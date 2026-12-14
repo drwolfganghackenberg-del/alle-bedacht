@@ -77,6 +77,7 @@ const GSTAT={offen:'offen',geschrieben:'geschrieben',verschickt:'verschickt'};
 const GSHORT={offen:'🎁 ? wählen',ja:'🎁 Geschenk',keins:'🎁 kein Geschenk'},KSHORT={offen:'✉ ? wählen',karte:'✉ Karte',whatsapp:'✉ WhatsApp',email:'✉ E-Mail',anruf:'✉ Anruf',keiner:'✉ kein Gruß'};
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 let showAll=false;
+const TOUCH=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches),ANDROID=/android/i.test(navigator.userAgent);
 const WSTAT={offen:'noch nicht gefragt',gefragt:'gefragt – warte auf Antwort',genannt:'Wunsch genannt',keiner:'kein Wunsch – ich denke mir etwas aus'};
 const ws=b=>b.wstat||(b.wunsch?'genannt':'offen');
 const ASTAT={offen:'offen',arbeit:'in Arbeit',erledigt:'erledigt'};
@@ -106,17 +107,34 @@ function merge(r){
 }
 function loadGis(){return gisP||(gisP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=()=>{gisP=null;rej(new Error('gis'))};document.head.appendChild(s)}))}
 let tc=null,pend=null;
+const STANDALONE=!!((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true);
+const SCOPE='https://www.googleapis.com/auth/drive.appdata';
+function redirectLogin(silent){
+  try{sessionStorage.setItem('ab.redir',silent?'silent':'full')}catch(e){}LS.set('ab.redirAt',String(Date.now()));
+  const p=new URLSearchParams({client_id:CFG.googleClientId,redirect_uri:location.origin+location.pathname,response_type:'token',scope:SCOPE,include_granted_scopes:'true',prompt:silent?'none':'select_account'});
+  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+p.toString();
+}
+let authMsg='',authRet=false;
+function tokenFromHash(){
+  if(!/access_token=|error=/.test(location.hash))return;
+  authRet=true;
+  const h=new URLSearchParams(location.hash.slice(1));
+  if(h.get('access_token')){tok=h.get('access_token');tokExp=Date.now()+(Number(h.get('expires_in')||3600)-120)*1000;LS.set('ab.tok',JSON.stringify({tok,exp:tokExp}));LS.set('ab.linked','1');mode='drive';LS.set('ab.mode','drive')}
+  else if(h.get('error')&&h.get('error')!=='interaction_required'&&h.get('error')!=='login_required')authMsg='Google-Anmeldung abgebrochen ('+h.get('error')+').';
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+}
 function initTC(){if(tc||!CFG.googleClientId||!window.google||!google.accounts)return;
   tc=google.accounts.oauth2.initTokenClient({client_id:CFG.googleClientId,scope:'https://www.googleapis.com/auth/drive.appdata',
-    callback:r=>{const p=pend;pend=null;if(r.error){p&&p.rej(new Error(r.error));return}tok=r.access_token;tokExp=Date.now()+(Number(r.expires_in)-120)*1000;LS.set('ab.tok',JSON.stringify({tok,exp:tokExp}));p&&p.res()},
+    callback:r=>{const p=pend;pend=null;if(r.error){p&&p.rej(new Error(r.error));return}tok=r.access_token;tokExp=Date.now()+(Number(r.expires_in)-120)*1000;LS.set('ab.tok',JSON.stringify({tok,exp:tokExp}));LS.set('ab.linked','1');p&&p.res()},
     error_callback:e=>{const p=pend;pend=null;p&&p.rej(new Error(e&&e.type||'popup'))}})}
 function ask(first){return new Promise((res,rej)=>{pend={res,rej};tc.requestAccessToken({prompt:first?'consent':''})})}
 function login(first){
   if(!CFG.googleClientId)return Promise.reject(new Error('noid'));
+  if(STANDALONE){redirectLogin(false);return new Promise(()=>{})}
   if(tc)return ask(first);
   return loadGis().then(()=>{initTC();return ask(first)});
 }
-document.addEventListener('click',()=>{if(mode==='drive'&&tc&&!pend&&!tokOk())ask(false).then(sync).catch(()=>{})},true);
+document.addEventListener('click',()=>{if(!STANDALONE&&mode==='drive'&&tc&&!pend&&!tokOk())ask(false).then(sync).catch(()=>{})},true);
 async function gf(u,o={}){o.headers=Object.assign({Authorization:'Bearer '+tok},o.headers||{});const r=await fetch(API+u,o);if(r.status===401){tok=null;LS.del('ab.tok');throw new Error('401')}if(!r.ok)throw new Error(String(r.status));return r}
 async function sync(){
   if(mode!=='drive')return;if(!tokOk()){setSync('login');return}
@@ -135,10 +153,22 @@ async function sync(){
   }catch(e){if(e.message==='404'){fileId=null;LS.del('ab.file')}setSync(tokOk()?'err':'login')}
   finally{syncing=false;if(again){again=false;setTimeout(sync,500)}}
 }
+function shareIn(){
+  const q=new URLSearchParams(location.search),tx=[q.get('title'),q.get('text'),q.get('url')].filter(Boolean).join('\n');
+  if(!tx)return;try{sessionStorage.setItem('ab.share',tx);history.replaceState(null,'',location.pathname)}catch(e){}
+  const gs=Object.values(S.gesch).filter(g=>byMe(g)&&g.status!=='verschenkt').sort((a,b)=>(anl(a)===cur?0:1)-(anl(b)===cur?0:1));
+  openDlg('Mail zuordnen',`<div class="mu" style="margin-bottom:8px">Zu welchem Geschenk gehört diese Mail?</div>${gs.map(g=>`<div class="row" data-act="pickmail" data-v="${esc(g.id)}"><div class="grow"><div>${esc(gInfo(g))}</div><div class="mu">${esc(((S.anlaesse[anl(g)]||{}).name||'')+' · '+STAT[g.status])}</div></div></div>`).join('')||'<div class="mu">Noch kein Geschenk angelegt, das Sie besorgen. Bitte zuerst eins anlegen.</div>'}
+  <div class="f" style="justify-content:flex-end;margin-top:10px"><button class="o" data-act="close">Abbrechen</button></div>`);
+}
 function initStore(){
-  loadLocal();ready=true;setSync(mode==='drive'?(tokOk()?'busy':'login'):'lokal');render();
+  tokenFromHash();
+  if(STANDALONE&&mode==='drive'&&!tokOk()&&CFG.googleClientId&&LS.get('ab.linked')){let tried='';try{tried=sessionStorage.getItem('ab.redir')}catch(e){}
+    const recent=Date.now()-Number(LS.get('ab.redirAt')||0)<120000;
+    if(!authRet&&tried!=='silent'&&!recent){redirectLogin(true);return}}
+  try{sessionStorage.removeItem('ab.redir')}catch(e){}
+  loadLocal();ready=true;setSync(mode==='drive'?(tokOk()?'busy':'login'):'lokal');render();shareIn();
   if(mode==='drive'){loadGis().then(initTC).catch(()=>{});if(tokOk())sync()}
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(STANDALONE&&mode==='drive'&&!tokOk()&&LS.get('ab.linked')&&Date.now()-Number(LS.get('ab.redirAt')||0)>120000){redirectLogin(true);return}sync()});
   setInterval(()=>{if(!document.hidden)sync()},60000);
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
@@ -148,9 +178,9 @@ function dlgSett(msg){
   <div class="f"><label style="flex-direction:row;gap:6px;font-size:15px;color:var(--tx)"><input type="radio" name="md" value="drive"${mode==='drive'?' checked':''}>Mein Google Drive (Handy und PC synchron)</label></div>
   ${mode==='drive'?`<div class="f"><span class="mu">Status: ${esc($('#sync').textContent)}${lastSync?' · zuletzt '+new Date(lastSync).toLocaleTimeString('de-DE'):''}</span></div>
   <div class="f">${tokOk()?'<button class="o" data-act="syncnow">Jetzt synchronisieren</button><button class="d" data-act="glogout">Abmelden</button>':'<button class="b" data-act="glogin">Mit Google anmelden</button>'}</div>`:''}
-  ${msg?`<div style="color:var(--rot)">${esc(msg)}</div>`:''}
+  ${msg||authMsg?`<div style="color:var(--rot)">${esc(msg||authMsg)}</div>`:''}
   <div class="mu" style="margin-top:12px">Bei Google Drive liegen die Daten in einer versteckten App-Datei in Ihrem eigenen Drive. Nur Sie und diese App haben Zugriff. Bei „Nur dieses Gerät“ verlassen die Daten das Gerät nie.</div>
-  <div class="f" style="justify-content:space-between;margin-top:14px"><span class="mu">Version 1.5 · 14.12.2026</span><button class="b" data-act="close">Fertig</button></div>`);
+  <div class="f" style="justify-content:space-between;margin-top:14px"><span class="mu">Version 1.8 · 14.12.2026</span><button class="b" data-act="close">Fertig</button></div>`);
 }
 /* ---------- Logik ---------- */
 const bedOf=a=>Object.values(S.bed).filter(b=>b.anlass===a);
@@ -283,8 +313,10 @@ function giftHtml(g0){
   <label>Tracking-Link<input value="${esc(g.track||'')}" placeholder="https://…" ${at('track')}></label></div>
   ${g.bestnr?`<div class="mu">Bestellnummer: ${esc(g.bestnr)}</div>`:''}
   ${(g.verlauf||[]).length?`<div class="mu" style="margin:6px 0">${g.verlauf.map(v=>esc(v)).join('<br>')}</div>`:''}
-  ${mailOpen===g.id?`<div style="margin:8px 0"><textarea id="mailtx" rows="5" style="width:100%;font:inherit;padding:7px;border:1px solid var(--bd);border-radius:4px" placeholder="E-Mail öffnen, alles markieren, kopieren und hier einfügen – oder .eml-Datei wählen bzw. hierher ziehen"></textarea>
-  <div class="f"><input type="file" id="mailf" accept=".eml,.txt,message/rfc822,text/plain"><button class="b" data-act="mailgo" data-v="${id}">Auswerten</button><button class="o" data-act="mail" data-v="">Abbrechen</button></div></div>`:''}
+  ${mailOpen===g.id?`<div style="margin:8px 0;padding:10px;background:var(--bg);border-radius:6px">${TOUCH?`<div style="margin-bottom:8px"><b style="font-weight:500">So geht's:</b><br>1. In Ihrer Mail-App die Bestell- oder Versandmail öffnen.<br>2. Text lange antippen → „Alles auswählen“ → „Kopieren“.<br>3. Zurück in diese App und unten auf <b style="font-weight:500">„📋 Einfügen“</b> tippen.${ANDROID?'<br><span class="mu">Noch schneller (Android): In der Mail Text markieren → „Teilen“ → „Alle bedacht“.</span>':''}</div>`:`<div class="mu" style="margin-bottom:8px">Mail öffnen, mit Strg+A markieren, mit Strg+C kopieren und hier einfügen – oder die .eml-Datei ins Feld ziehen.</div>`}
+  <div class="f"><button class="b" data-act="paste">📋 Einfügen</button>${TOUCH?'':'<label class="mu">oder .eml-Datei<input type="file" id="mailf" accept=".eml,.txt,message/rfc822,text/plain"></label>'}</div>
+  <textarea id="mailtx" rows="${TOUCH?3:5}" style="width:100%;font:inherit;padding:7px;border:1px solid var(--bd);border-radius:4px" placeholder="Hier erscheint der Mail-Text"></textarea>
+  <div class="f"><button class="b" data-act="mailgo" data-v="${id}">Auslesen</button><button class="o" data-act="mail" data-v="">Abbrechen</button><span class="mu" id="pmsg"></span></div></div>`:''}
   <div class="f"><button class="o" data-act="mail" data-v="${id}">✉ E-Mail hinzufügen</button>${safeUrl(g.link)?`<a href="${esc(g.link)}" target="_blank" rel="noopener">Shop öffnen</a>`:''}${safeUrl(g.track)?`<a href="${esc(g.track)}" target="_blank" rel="noopener">Sendung verfolgen</a>`:''}
   <button class="d" data-act="delg" data-v="${id}">${armDel===g.id?'Wirklich löschen?':'Löschen'}</button></div></div>`;
 }
@@ -477,6 +509,8 @@ document.addEventListener('click',ev=>{
     case 'qadd':{const n=$('#qp').value.trim();if(!n)return;const o={id:uid(),name:n,kanal:'offen',gstd:'offen'};put('personen',o);newBed(cur,o.id);render();break}
     case 'adv':{const c=t.dataset.c,i=t.dataset.i,f=t.dataset.f,x=t.dataset.x;if(!S[c][i])return;const o=Object.assign({},c==='gesch'||c==='aufg'?norm(S[c][i]):S[c][i]);o[f]=x;
       if(c==='bed'&&f==='wstat'){if(o.gmod==='offen')o.gmod='ja';if(x==='gefragt')o.wdat=iso(new Date())}put(c,o);render();break}
+    case 'paste':{const ta=$('#mailtx'),m=$('#pmsg');(navigator.clipboard&&navigator.clipboard.readText?navigator.clipboard.readText():Promise.reject()).then(x=>{ta.value=x;if(m)m.textContent=x.trim()?'Eingefügt – jetzt „Auslesen“':'Zwischenablage ist leer'}).catch(()=>{ta.focus();if(m)m.textContent='Bitte lange ins Feld tippen → „Einfügen“'});break}
+    case 'pickmail':{const tx=sessionStorage.getItem('ab.share')||'';try{sessionStorage.removeItem('ab.share')}catch(e){}if(tx){applyMail(v,tx);dlgBed(S.gesch[v].bed)}break}
     case 'wun2g':{const b=S.bed[v];if(!b||!b.wunsch)return;if(b.gmod!=='ja')put('bed',Object.assign({},b,{gmod:'ja'}));
       put('gesch',{id:uid(),bed:v,titel:b.wunsch,status:'idee',plan:'',ist:'',link:'',track:'',teil:'prozent',besorger:'ich',schenker:[{p:'ich',w:'100',bez:false}]});
       if(d.open)dlgBed(v);else render();break}
@@ -502,10 +536,10 @@ document.addEventListener('click',ev=>{
     case 'cpst':{const x=$('#sttx');(navigator.clipboard?navigator.clipboard.writeText(x.value):Promise.reject()).then(()=>t.textContent='Kopiert ✓').catch(()=>{x.select();t.textContent='Markiert – bitte kopieren'});break}
     case 'ausgl':posten().filter(x=>x.wer===v&&!x.bez).forEach(x=>{const o=norm(S[x.c][x.g.id]);put(x.c,Object.assign({},o,{schenker:o.schenker.map((s,j)=>j===x.i?Object.assign({},s,{bez:true}):s)}))});render();break;
     case 'mail':{const gid=v||mailOpen;mailOpen=v||null;if(gid&&S.gesch[gid])dlgBed(S.gesch[gid].bed);break}
-    case 'mailgo':{const f=$('#mailf').files[0];const go=txt=>{applyMail(v,txt);mailOpen=null;dlgBed(S.gesch[v].bed)};if(f){readF(f).then(go)}else{const x=$('#mailtx').value;if(x.trim())go(x)}break}
+    case 'mailgo':{const f=$('#mailf')&&$('#mailf').files[0];const go=txt=>{applyMail(v,txt);mailOpen=null;dlgBed(S.gesch[v].bed)};if(f){readF(f).then(go)}else{const x=$('#mailtx').value;if(x.trim())go(x)}break}
     case 'sett':dlgSett();break;
     case 'glogin':login(true).then(()=>{sync().then(()=>dlgSett())}).catch(e=>dlgSett(e.message==='noid'?'Google Drive ist noch nicht eingerichtet (config.js).':'Anmeldung nicht abgeschlossen. Pop-ups erlauben und erneut versuchen.'));break;
-    case 'glogout':try{google.accounts.oauth2.revoke(tok,()=>{})}catch(e){}tok=null;LS.del('ab.tok');setSync('login');dlgSett();break;
+    case 'glogout':try{google.accounts.oauth2.revoke(tok,()=>{})}catch(e){}tok=null;LS.del('ab.tok');LS.del('ab.linked');setSync('login');dlgSett();break;
     case 'syncnow':sync().then(()=>dlgSett());break;
     case 'sharest':navigator.share({text:$('#sttx').value}).catch(()=>{});break;
     case 'logo':$('#pic').click();break;
