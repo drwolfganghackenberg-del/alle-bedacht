@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1a73e8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<script src="config.js"></script>
+<title>Alle bedacht</title>
+<style>
+:root{--p:#1a73e8;--bg:#f1f3f4;--card:#fff;--tx:#202124;--mu:#5f6368;--rot:#d93025;--gelb:#f9ab00;--gruen:#1e8e3e;--bd:#dadce0}
+*{box-sizing:border-box}
+body{margin:0;font-family:Roboto,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--tx);font-size:15px}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:#fff;padding:10px 16px;box-shadow:0 1px 3px rgba(0,0,0,.15);position:sticky;top:0;z-index:5}
+.brand b{font-size:18px;display:block}.brand small{color:var(--mu)}
+.logo svg,.logo img{width:44px;height:44px;display:block;border-radius:50%;object-fit:cover}
+nav{display:flex;overflow-x:auto;background:#fff;border-bottom:1px solid var(--bd)}
+nav button{flex:1 0 auto;border:0;background:none;padding:12px;font:inherit;color:var(--mu);cursor:pointer;border-bottom:3px solid transparent}
+nav button.on{color:var(--p);border-color:var(--p);font-weight:500}
+main{max-width:900px;margin:0 auto;padding:12px}
+.card{background:var(--card);border-radius:8px;box-shadow:0 1px 2px rgba(0,0,0,.12);padding:14px;margin-bottom:12px}
+.banner{font-size:20px;font-weight:500}
+.banner.ok{color:var(--gruen)}.banner.no{color:var(--rot)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:var(--bg);border-radius:16px;padding:4px 10px;font-size:13px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--bd);cursor:pointer}
+.row:last-child{border:0}.row:hover{background:#f8f9fa}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.rot{background:var(--rot)}.gelb{background:var(--gelb)}.gruen{background:var(--gruen)}
+.grow{flex:1;min-width:0}.mu{color:var(--mu);font-size:13px}
+.bar{height:6px;background:var(--bg);border-radius:3px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--p)}
+.bar.over i{background:var(--rot)}
+button.b{background:var(--p);color:#fff;border:0;border-radius:4px;padding:8px 14px;font:inherit;cursor:pointer}
+button.o{background:#fff;color:var(--p);border:1px solid var(--bd);border-radius:4px;padding:7px 12px;font:inherit;cursor:pointer}
+button.d{background:#fff;color:var(--rot);border:1px solid var(--bd);border-radius:4px;padding:7px 12px;font:inherit;cursor:pointer}
+input,select{font:inherit;padding:7px;border:1px solid var(--bd);border-radius:4px;background:#fff;max-width:100%}
+.f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.f label{display:flex;flex-direction:column;font-size:12px;color:var(--mu);gap:2px}
+dialog{border:0;border-radius:8px;padding:0;width:min(640px,96vw);box-shadow:0 4px 20px rgba(0,0,0,.3)}
+dialog .hd{background:var(--p);color:#fff;padding:12px 16px;font-weight:500;display:flex;justify-content:space-between}
+dialog .hd button{background:none;border:0;color:#fff;font-size:20px;cursor:pointer}
+dialog .bd{padding:14px 16px;max-height:75vh;overflow:auto}
+.gift{border:1px solid var(--bd);border-radius:6px;padding:8px;margin:8px 0}
+h3{margin:4px 0 8px;font-size:16px;font-weight:500}
+.msg{padding:10px;color:var(--mu)}
+a{color:var(--p)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>Alle bedacht</b><small>An jeden gedacht</small></div>
+  <div class="logo" id="logo" data-act="logo" title="Bild ändern" style="cursor:pointer"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="23" fill="#1a73e8"/><rect x="12" y="21" width="24" height="16" rx="2" fill="#fff"/><rect x="10" y="16" width="28" height="6" rx="2" fill="#fff"/><rect x="22" y="16" width="4" height="21" fill="#1a73e8"/><path d="M24 16c-3-6-9-5-8-1 1 2 5 2 8 1zm0 0c3-6 9-5 8-1-1 2-5 2-8 1z" fill="#fff"/></svg></div>
+  <div style="text-align:right"><button class="o" id="sync" data-act="sett" style="font-size:13px;padding:6px 10px">📱 Nur dieses Gerät</button></div>
+</header>
+<nav><button data-tab="cockpit" class="on">Cockpit</button><button data-tab="besorg">Besorgungen</button><button data-tab="aufg">Aufgaben</button><button data-tab="geld">Geld</button><button data-tab="personen">Personen</button><button data-tab="anlaesse">Anlässe</button></nav>
+<main id="app"><div class="msg">Lade Daten …</div></main>
+<dialog id="dlg"></dialog><input type="file" id="pic" accept="image/*" hidden>
+<script>
+const S={anlaesse:{},personen:{},bed:{},gesch:{},einst:{},aufg:{}};
+const COLS=Object.keys(S);
+let mailOpen=null,tab='cockpit',cur=null,ready=false,armDel=null;
+try{cur=localStorage.getItem('ab.cur')}catch(e){}
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now()+''+Math.random()).replace(/-/g,'');
+const eur=n=>(Number(n)||0).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+const safeUrl=u=>/^https:\/\//i.test(u||'')?u:'';
+const KANAL={offen:'– offen –',karte:'Karte',whatsapp:'WhatsApp',email:'E-Mail',anruf:'Anruf',keiner:'Kein Gruß'};
+const GSTAT={offen:'offen',geschrieben:'geschrieben',verschickt:'verschickt'};
+const ASTAT={offen:'offen',arbeit:'in Arbeit',erledigt:'erledigt'};
+const fd=d=>d?new Date(d+'T00:00:00').toLocaleDateString('de-DE'):'';
+const GMOD={offen:'– offen –',ja:'Ja',keins:'Kein Geschenk'};
+const STAT={idee:'Idee',bestellt:'Bestellt',versandt:'Versandt (unterwegs)',geliefert:'Geliefert',verpackt:'Verpackt',verschenkt:'Verschenkt'};
+
+/* ---------- Speicher: lokal + Google Drive ---------- */
+const CFG=window.AB_CONFIG||{},API='https://www.googleapis.com';
+let DEL={},mode='lokal',tok=null,tokExp=0,fileId=null,lastSync=0,syncTimer=null,gisP=null,syncing=false,again=false;
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+mode=LS.get('ab.mode')||'lokal';fileId=LS.get('ab.file');
+try{const t=JSON.parse(LS.get('ab.tok')||'null');if(t&&t.exp>Date.now()){tok=t.tok;tokExp=t.exp}}catch(e){}
+function persist(){LS.set('ab.data',JSON.stringify(S));LS.set('ab.del',JSON.stringify(DEL))}
+function loadLocal(){try{const d=JSON.parse(LS.get('ab.data')||'{}');COLS.forEach(c=>S[c]=d[c]||{});DEL=JSON.parse(LS.get('ab.del')||'{}')}catch(e){}}
+function put(c,o){o=Object.assign({},o,{_t:Date.now()});S[c][o.id]=o;persist();touch()}
+function drop(c,i){delete S[c][i];(DEL[c]=DEL[c]||{})[i]=Date.now();persist();touch()}
+function touch(){if(mode==='drive'){clearTimeout(syncTimer);syncTimer=setTimeout(sync,2000)}}
+const tokOk=()=>tok&&Date.now()<tokExp;
+function setSync(s){const e=$('#sync');if(e)e.textContent={lokal:'📱 Nur dieses Gerät',ok:'☁ Synchron',busy:'☁ Synchronisiere …',login:'☁ Anmelden',err:'☁ ⚠ Nicht erreichbar'}[s]||s}
+function merge(r){
+  COLS.forEach(c=>{const rs=(r.S||{})[c]||{},rd=(r.DEL||{})[c]||{};DEL[c]=DEL[c]||{};
+    Object.entries(rd).forEach(([i,t])=>{if(!(DEL[c][i]>=t))DEL[c][i]=t});
+    Object.values(rs).forEach(o=>{const l=S[c][o.id];if(!l||(o._t||0)>(l._t||0))S[c][o.id]=o});
+    Object.entries(DEL[c]).forEach(([i,t])=>{if(S[c][i]&&(S[c][i]._t||0)<=t)delete S[c][i]});
+  });
+}
+function loadGis(){return gisP||(gisP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=()=>{gisP=null;rej(new Error('gis'))};document.head.appendChild(s)}))}
+function login(first){
+  if(!CFG.googleClientId)return Promise.reject(new Error('noid'));
+  return loadGis().then(()=>new Promise((res,rej)=>{
+    const tc=google.accounts.oauth2.initTokenClient({client_id:CFG.googleClientId,scope:'https://www.googleapis.com/auth/drive.appdata',
+      callback:r=>{if(r.error){rej(new Error(r.error));return}tok=r.access_token;tokExp=Date.now()+(Number(r.expires_in)-120)*1000;LS.set('ab.tok',JSON.stringify({tok,exp:tokExp}));res()},
+      error_callback:e=>rej(new Error(e&&e.type||'popup'))});
+    tc.requestAccessToken({prompt:first?'consent':''});
+  }));
+}
+async function gf(u,o={}){o.headers=Object.assign({Authorization:'Bearer '+tok},o.headers||{});const r=await fetch(API+u,o);if(r.status===401){tok=null;LS.del('ab.tok');throw new Error('401')}if(!r.ok)throw new Error(String(r.status));return r}
+async function sync(){
+  if(mode!=='drive')return;if(!tokOk()){setSync('login');return}
+  if(syncing){again=true;return}syncing=true;setSync('busy');
+  try{
+    if(!fileId){const j=await (await gf('/drive/v3/files?spaces=appDataFolder&fields=files(id)&q='+encodeURIComponent("name='alle-bedacht.json'"))).json();fileId=j.files&&j.files[0]?j.files[0].id:null;if(fileId)LS.set('ab.file',fileId)}
+    let rt='';
+    if(fileId){rt=await (await gf('/drive/v3/files/'+fileId+'?alt=media',{cache:'no-store'})).text();try{merge(JSON.parse(rt))}catch(e){}}
+    persist();const out=JSON.stringify({v:1,S,DEL});
+    if(out!==rt){
+      if(fileId)await gf('/upload/drive/v3/files/'+fileId+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body:out});
+      else{const fd=new FormData();fd.append('metadata',new Blob([JSON.stringify({name:'alle-bedacht.json',parents:['appDataFolder']})],{type:'application/json'}));fd.append('file',new Blob([out],{type:'application/json'}));
+        const j=await (await gf('/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',body:fd})).json();fileId=j.id;LS.set('ab.file',fileId)}
+    }
+    lastSync=Date.now();setSync('ok');if(!$('#dlg').open)render();
+  }catch(e){if(e.message==='404'){fileId=null;LS.del('ab.file')}setSync(tokOk()?'err':'login')}
+  finally{syncing=false;if(again){again=false;setTimeout(sync,500)}}
+}
+function initStore(){
+  loadLocal();ready=true;setSync(mode==='drive'?(tokOk()?'busy':'login'):'lokal');render();
+  if(mode==='drive'&&tokOk())sync();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+  setInterval(()=>{if(!document.hidden)sync()},60000);
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+function dlgSett(msg){
+  openDlg('Einstellungen',`<h3>Speicherort</h3>
+  <div class="f"><label style="flex-direction:row;gap:6px;font-size:15px;color:var(--tx)"><input type="radio" name="md" value="lokal"${mode==='lokal'?' checked':''}>Nur dieses Gerät (keine Synchronisierung)</label></div>
+  <div class="f"><label style="flex-direction:row;gap:6px;font-size:15px;color:var(--tx)"><input type="radio" name="md" value="drive"${mode==='drive'?' checked':''}>Mein Google Drive (Handy und PC synchron)</label></div>
+  ${mode==='drive'?`<div class="f"><span class="mu">Status: ${esc($('#sync').textContent)}${lastSync?' · zuletzt '+new Date(lastSync).toLocaleTimeString('de-DE'):''}</span></div>
+  <div class="f">${tokOk()?'<button class="o" data-act="syncnow">Jetzt synchronisieren</button><button class="d" data-act="glogout">Abmelden</button>':'<button class="b" data-act="glogin">Mit Google anmelden</button>'}</div>`:''}
+  ${msg?`<div style="color:var(--rot)">${esc(msg)}</div>`:''}
+  <div class="mu" style="margin-top:12px">Bei Google Drive liegen die Daten in einer versteckten App-Datei in Ihrem eigenen Drive. Nur Sie und diese App haben Zugriff. Bei „Nur dieses Gerät“ verlassen die Daten das Gerät nie.</div>
+  <div class="f" style="justify-content:flex-end;margin-top:14px"><button class="b" data-act="close">Fertig</button></div>`);
+}
+/* ---------- Logik ---------- */
+const bedOf=a=>Object.values(S.bed).filter(b=>b.anlass===a);
+const giftsOf=b=>Object.values(S.gesch).filter(g=>g.bed===b);
+const pname=b=>(S.personen[b.person]||{}).name||'?';
+const cost=g=>Number(g.ist)||Number(g.plan)||0;
+const pn=id=>id==='ich'?'Ich':(S.personen[id]||{}).name||'?';
+const norm=g=>Object.assign({teil:'prozent',besorger:'ich',schenker:[{p:'ich',w:'100',bez:false}]},g);
+function shares(g){const n=norm(g),c=cost(n);return n.schenker.map((s,i)=>Object.assign({},s,{i,amt:n.teil==='betrag'?Number(s.w)||0:c*(Number(s.w)||0)/100}))}
+const myShare=g=>shares(g).filter(s=>s.p==='ich').reduce((a,s)=>a+s.amt,0);
+const isMine=g=>norm(g).schenker.some(s=>s.p==='ich');
+const byMe=g=>norm(g).besorger==='ich';
+function posten(){
+  const l=[];[['gesch',S.gesch],['aufg',S.aufg]].forEach(([c,m])=>Object.values(m).forEach(g=>{const pay=norm(g).besorger;shares(g).forEach(s=>{
+    if(s.p===pay||s.amt<=0)return;
+    if(pay==='ich')l.push({wer:s.p,r:1,amt:s.amt,bez:!!s.bez,g,i:s.i,c});
+    else if(s.p==='ich')l.push({wer:pay,r:-1,amt:s.amt,bez:!!s.bez,g,i:s.i,c});
+  })}));return l;
+}
+function eval_(b){
+  const gs=giftsOf(b.id),mine=gs.filter(isMine),own=gs.filter(byMe),o=[];
+  const gEnt=b.gmod==='keins'||(b.gmod==='ja'&&mine.length>0);
+  const kEnt=b.kanal&&b.kanal!=='offen';
+  if(b.gmod!=='keins'&&!gEnt)o.push('Geschenk fehlt');
+  const idee=own.filter(g=>g.status==='idee').length,unt=own.filter(g=>g.status==='bestellt'||g.status==='versandt').length,gel=own.filter(g=>g.status==='geliefert').length;
+  if(idee)o.push(idee+' nicht bestellt');if(unt)o.push(unt+' unterwegs');if(gel)o.push(gel+' nicht verpackt');
+  if(!kEnt)o.push('Gruß offen');else if(b.kanal!=='keiner'&&b.gstat!=='verschickt')o.push(KANAL[b.kanal]+' '+(b.gstat==='geschrieben'?'nicht verschickt':'nicht geschrieben'));
+  const sum=gs.reduce((s,g)=>s+myShare(g),0),bud=Number(b.budget)||0;
+  if(bud&&sum>bud)o.push('Budget überschritten');
+  const gDone=(b.gmod==='keins'||mine.length)&&own.every(g=>g.status==='verpackt'||g.status==='verschenkt');
+  const kDone=b.kanal==='keiner'||b.gstat==='verschickt';
+  const a=(!gEnt||!kEnt)?'rot':(gDone&&kDone&&!(bud&&sum>bud))?'gruen':'gelb';
+  return{a,o,sum,bud};
+}
+function daysTo(d){if(!d)return null;const t=new Date(d+'T00:00:00'),n=new Date();n.setHours(0,0,0,0);return Math.round((t-n)/864e5)}
+
+/* ---------- Ansichten ---------- */
+function render(){
+  if(!ready)return;
+  const L=(S.einst.logo||{}).img;const lg=$('#logo');if(L&&/^data:image\//.test(L)){if(!lg.querySelector('img')||lg.querySelector('img').src!==L){lg.innerHTML='';const im=new Image();im.src=L;im.alt='';lg.appendChild(im)}}
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  if(cur&&!S.anlaesse[cur])cur=null;
+  if(!cur){const l=Object.values(S.anlaesse).sort((x,y)=>(x.datum||'').localeCompare(y.datum||''));cur=l.length?l[0].id:null}
+  $('#app').innerHTML=({cockpit:vCockpit,aufg:vAufg,besorg:vBesorg,geld:vGeld,personen:vPersonen,anlaesse:vAnlaesse}[tab]||vCockpit)();
+}
+const gInfo=g=>g.anlass?(g.titel||'Aufgabe'):(g.titel||'Geschenk')+' für '+pn((S.bed[g.bed]||{}).person);
+const anl=g=>g.anlass||(S.bed[g.bed]||{}).anlass;
+const aufgOf=a=>Object.values(S.aufg).filter(x=>x.anlass===a);
+function vBesorg(){
+  if(!cur)return vCockpit();
+  const gs=Object.values(S.gesch).filter(g=>(S.bed[g.bed]||{}).anlass===cur&&g.status!=='verschenkt');
+  const row=g=>`<div class="row" data-act="bed" data-v="${esc(g.bed)}"><div class="grow"><div>${esc(gInfo(g))}</div><div class="mu">${esc('von '+shares(g).map(s=>pn(s.p)).join(', ')+' · '+eur(cost(g)))}</div></div>
+  ${safeUrl(g.track)?`<a href="${esc(g.track)}" target="_blank" rel="noopener">Tracking</a>`:''}<select data-c="gesch" data-i="${esc(g.id)}" data-f="status">${opts(STAT,g.status)}</select></div>`;
+  const me=gs.filter(byMe),ot=gs.filter(g=>!byMe(g)&&isMine(g));
+  return `<div class="card"><div class="f">${anlassSelect()}</div><h3>Ich besorge (${me.length})</h3>${me.map(row).join('')||'<div class="mu">Nichts offen.</div>'}</div>
+  <div class="card"><h3>Andere besorgen für mich mit (${ot.length})</h3>${ot.map(g=>`<div class="row" data-act="bed" data-v="${esc(g.bed)}"><div class="grow"><div>${esc(gInfo(g))}</div><div class="mu">${esc('besorgt von '+pn(norm(g).besorger)+' · mein Anteil '+eur(myShare(g)))}</div></div></div>`).join('')||'<div class="mu">Nichts.</div>'}</div>`;
+}
+function vGeld(){
+  const l=posten(),by={};l.forEach(x=>(by[x.wer]=by[x.wer]||[]).push(x));
+  const ks=Object.keys(by).sort((a,b)=>pn(a).localeCompare(pn(b)));
+  const tot=l.filter(x=>!x.bez).reduce((s,x)=>s+x.r*x.amt,0);
+  return `<div class="card"><div class="banner ${tot>=0?'ok':'no'}">Saldo gesamt: ${tot>=0?'+':''}${eur(tot)}</div><div class="mu">Plus = andere schulden mir, Minus = ich schulde anderen.</div></div>`+
+  (ks.map(k=>{const xs=by[k],n=xs.filter(x=>!x.bez).reduce((s,x)=>s+x.r*x.amt,0);
+    return `<div class="card"><div class="f" style="justify-content:space-between"><h3>${esc(pn(k))}: ${n>0?'schuldet mir '+eur(n):n<0?'ich schulde '+eur(-n):'ausgeglichen'}</h3>${n?`<button class="o" data-act="ausgl" data-v="${esc(k)}">Ausgleichen</button>`:''}</div>
+    ${xs.map(x=>`<div class="row" style="cursor:default"><input type="checkbox" ${x.bez?'checked':''} data-c="${x.c}" data-i="${esc(x.g.id)}" data-f="s:${x.i}:bez" title="bezahlt"><div class="grow"><div>${esc(gInfo(x.g))}</div><div class="mu">${esc(((S.anlaesse[anl(x.g)]||{}).name||'')+(x.bez?' · bezahlt':''))}</div></div><div style="color:${x.r>0?'var(--gruen)':'var(--rot)'}">${x.r>0?'+':'−'}${eur(x.amt)}</div></div>`).join('')}</div>`}).join('')||'<div class="card mu">Keine offenen Beträge.</div>');
+}
+function pOpts(v){return `<option value="ich"${v==='ich'?' selected':''}>Ich</option>`+Object.values(S.personen).sort((x,y)=>x.name.localeCompare(y.name)).map(p=>`<option value="${esc(p.id)}"${p.id===v?' selected':''}>${esc(p.name)}</option>`).join('')}
+function shareBlock(g0,c,lab){
+  const g=norm(g0),id=esc(g.id),sh=shares(g),co=cost(g),tot=sh.reduce((a,s)=>a+s.amt,0);
+  const at=f=>`data-c="${c}" data-i="${id}" data-f="${f}"`;
+  return `<div class="f"><label>Aufteilung<select ${at('teil')}>${opts({prozent:'in %',betrag:'feste Beträge €'},g.teil)}</select></label>
+  <span class="mu">${tot.toFixed(2)!==co.toFixed(2)&&co?'Achtung: Anteile ergeben '+eur(tot)+' von '+eur(co):''}</span></div>
+  ${sh.map(s=>`<div class="f"><select ${at('s:'+s.i+':p')}>${pOpts(s.p)}</select><input type="number" min="0" step="0.01" value="${esc(s.w)}" ${at('s:'+s.i+':w')} style="width:90px"><span class="mu">${g.teil==='prozent'?'% = '+eur(s.amt):'€'}</span>
+  ${s.p!==g.besorger&&s.amt>0?`<label style="flex-direction:row;align-items:center"><input type="checkbox" ${s.bez?'checked':''} ${at('s:'+s.i+':bez')}> bezahlt</label>`:''}
+  ${sh.length>1?`<button class="d" data-act="rms" data-c="${c}" data-v="${id}" data-x="${s.i}">×</button>`:''}</div>`).join('')}
+  <div class="f"><button class="o" data-act="adds" data-c="${c}" data-v="${id}">+ ${lab}</button></div>`;
+}
+function vAufg(){
+  if(!cur)return vCockpit();
+  const l=aufgOf(cur).sort((x,y)=>(x.status==='erledigt')-(y.status==='erledigt')||(x.frist||'9').localeCompare(y.frist||'9'));
+  return `<div class="card"><div class="f">${anlassSelect()}</div><h3>Neue Aufgabe</h3><div class="f"><label>Was<input id="atx" placeholder="z. B. Hotel buchen"></label><label>Wer<select id="awer">${pOpts('ich')}</select></label><label>Bis<input id="afr" type="date"></label><button class="b" data-act="addaufg">Anlegen</button></div></div>
+  <div class="card"><h3>Aufgaben (${l.filter(x=>x.status!=='erledigt').length} offen)</h3>${l.map(x=>{const d=daysTo(x.frist),late=d!==null&&d<0&&x.status!=='erledigt';
+   return `<div class="row" data-act="aufg" data-v="${esc(x.id)}"><span class="dot ${x.status==='erledigt'?'gruen':late?'rot':'gelb'}"></span><div class="grow"><div>${esc(x.titel)}</div><div class="mu"${late?' style="color:var(--rot)"':''}>${esc([pn(x.wer),x.frist?'bis '+fd(x.frist):'',cost(x)?eur(cost(x)):''].filter(Boolean).join(' · '))}</div></div><select data-c="aufg" data-i="${esc(x.id)}" data-f="status">${opts(ASTAT,x.status)}</select></div>`}).join('')||'<div class="mu">Noch keine Aufgaben.</div>'}</div>`;
+}
+function dlgAufg(id){
+  const x=norm(S.aufg[id]);if(!S.aufg[id])return;const at=f=>`data-c="aufg" data-i="${esc(id)}" data-f="${f}"`;
+  openDlg('Aufgabe',`<div class="f"><label style="flex:1">Was<input value="${esc(x.titel)}" ${at('titel')}></label><label>Wer<select ${at('wer')}>${pOpts(x.wer)}</select></label></div>
+  <div class="f"><label>Bis<input type="date" value="${esc(x.frist||'')}" ${at('frist')}></label><label>Status<select ${at('status')}>${opts(ASTAT,x.status)}</select></label></div>
+  <div class="f"><label style="flex:1">Notiz<input value="${esc(x.notiz||'')}" ${at('notiz')}></label></div>
+  <h3>Kosten</h3><div class="f"><label>Geplant €<input type="number" min="0" step="0.01" value="${esc(x.plan||'')}" ${at('plan')} style="width:100px"></label>
+  <label>Tatsächlich €<input type="number" min="0" step="0.01" value="${esc(x.ist||'')}" ${at('ist')} style="width:100px"></label>
+  <label>Bezahlt von<select ${at('besorger')}>${pOpts(x.besorger)}</select></label></div>
+  ${shareBlock(x,'aufg','Beteiligter')}
+  <div class="f" style="justify-content:space-between;margin-top:14px"><button class="d" data-act="delaufg" data-v="${esc(id)}">${armDel===id?'Wirklich löschen?':'Löschen'}</button><button class="b" data-act="close">Fertig</button></div>`);
+}
+function standText(p,a,g){
+  const A=S.anlaesse[cur];if(!A)return '';const dt=daysTo(A.datum),L=[`*Alle bedacht – ${A.name}*`,'Stand '+new Date().toLocaleDateString('de-DE')+(dt!==null&&dt>=0?' · noch '+dt+' Tage':'')];
+  if(a){const l=aufgOf(cur).sort((x,y)=>(x.frist||'9').localeCompare(y.frist||'9'));if(l.length){L.push('','*Aufgaben*');l.forEach(x=>L.push((x.status==='erledigt'?'✅':x.status==='arbeit'?'🔄':'⬜')+' '+x.titel+' – '+pn(x.wer)+(x.frist?' (bis '+fd(x.frist)+')':'')+(cost(x)?' · '+eur(cost(x)):'')))}}
+  if(p){const bs=bedOf(cur);if(bs.length){L.push('','*Personen*');bs.forEach(b=>{const e=eval_(b);L.push({rot:'🔴',gelb:'🟡',gruen:'🟢'}[e.a]+' '+pname(b)+(e.o.length?': '+e.o.join(', '):''))})}}
+  if(g){const by={};posten().filter(x=>!x.bez&&anl(x.g)===cur).forEach(x=>by[x.wer]=(by[x.wer]||0)+x.r*x.amt);const ks=Object.keys(by).filter(k=>Math.abs(by[k])>0.004);
+    if(ks.length){L.push('','*Geld offen*');ks.forEach(k=>L.push(by[k]>0?pn(k)+' → mich: '+eur(by[k]):'Ich → '+pn(k)+': '+eur(-by[k])))}}
+  if(A.budget){const sum=bedOf(cur).reduce((s,b)=>s+eval_(b).sum,0)+aufgOf(cur).reduce((s,x)=>s+myShare(x),0);L.push('','Budget: '+eur(sum)+' von '+eur(A.budget))}
+  return L.join('\n');
+}
+function dlgStand(){
+  const ck=(i,d)=>{const e=$('#'+i);return e?e.checked:d};const p=ck('st_p',false),a=ck('st_a',true),g=ck('st_g',true),tx=standText(p,a,g);
+  openDlg('Stand teilen',`<div class="f"><label style="flex-direction:row;gap:6px"><input type="checkbox" id="st_a"${a?' checked':''}>Aufgaben</label><label style="flex-direction:row;gap:6px"><input type="checkbox" id="st_p"${p?' checked':''}>Personen (Achtung Überraschung)</label><label style="flex-direction:row;gap:6px"><input type="checkbox" id="st_g"${g?' checked':''}>Geld</label></div>
+  <textarea id="sttx" rows="12" readonly style="width:100%;font:inherit;padding:7px;border:1px solid var(--bd);border-radius:4px">${esc(tx)}</textarea>
+  <div class="f">${navigator.share?'<button class="b" data-act="sharest">Teilen …</button>':''}<button class="${navigator.share?'o':'b'}" data-act="cpst">Text kopieren</button><a href="${esc('https://wa.me/?text='+encodeURIComponent(tx))}" target="_blank" rel="noopener">In WhatsApp öffnen</a><button class="o" data-act="close">Schließen</button></div>`);
+}
+function giftHtml(g0){
+  const g=norm(g0),id=esc(g.id),sh=shares(g),c=cost(g),tot=sh.reduce((a,s)=>a+s.amt,0);
+  const at=(f,x='')=>`data-c="gesch" data-i="${id}" data-f="${f}"${x}`;
+  return `<div class="gift"><div class="f"><input value="${esc(g.titel)}" placeholder="Was?" ${at('titel')} style="flex:1;min-width:160px">
+  <select ${at('status')}>${opts(STAT,g.status)}</select></div>
+  <div class="f"><label>Geplant €<input type="number" min="0" step="0.01" value="${esc(g.plan||'')}" ${at('plan')} style="width:100px"></label>
+  <label>Tatsächlich €<input type="number" min="0" step="0.01" value="${esc(g.ist||'')}" ${at('ist')} style="width:100px"></label>
+  <label>Besorger (zahlt)<select ${at('besorger')}>${pOpts(g.besorger)}</select></label></div>
+  ${shareBlock(g,'gesch','Schenker')}
+  <div class="f"><label>Shop-Link<input value="${esc(g.link||'')}" placeholder="https://…" ${at('link')}></label>
+  <label>Tracking-Link<input value="${esc(g.track||'')}" placeholder="https://…" ${at('track')}></label></div>
+  ${g.bestnr?`<div class="mu">Bestellnummer: ${esc(g.bestnr)}</div>`:''}
+  ${(g.verlauf||[]).length?`<div class="mu" style="margin:6px 0">${g.verlauf.map(v=>esc(v)).join('<br>')}</div>`:''}
+  ${mailOpen===g.id?`<div style="margin:8px 0"><textarea id="mailtx" rows="5" style="width:100%;font:inherit;padding:7px;border:1px solid var(--bd);border-radius:4px" placeholder="E-Mail öffnen, alles markieren, kopieren und hier einfügen – oder .eml-Datei wählen bzw. hierher ziehen"></textarea>
+  <div class="f"><input type="file" id="mailf" accept=".eml,.txt,message/rfc822,text/plain"><button class="b" data-act="mailgo" data-v="${id}">Auswerten</button><button class="o" data-act="mail" data-v="">Abbrechen</button></div></div>`:''}
+  <div class="f"><button class="o" data-act="mail" data-v="${id}">✉ E-Mail hinzufügen</button>${safeUrl(g.link)?`<a href="${esc(g.link)}" target="_blank" rel="noopener">Shop öffnen</a>`:''}${safeUrl(g.track)?`<a href="${esc(g.track)}" target="_blank" rel="noopener">Sendung verfolgen</a>`:''}
+  <button class="d" data-act="delg" data-v="${id}">${armDel===g.id?'Wirklich löschen?':'Löschen'}</button></div></div>`;
+}
+function anlassSelect(){
+  const l=Object.values(S.anlaesse).sort((x,y)=>(x.datum||'').localeCompare(y.datum||''));
+  return '<select data-act="pick">'+l.map(a=>`<option value="${esc(a.id)}"${a.id===cur?' selected':''}>${esc(a.name)}</option>`).join('')+'</select>';
+}
+function vCockpit(){
+  if(!cur)return '<div class="card">Noch kein Anlass angelegt. <button class="b" data-act="tab" data-v="anlaesse">Anlass anlegen</button></div>';
+  const A=S.anlaesse[cur],bs=bedOf(cur).map(b=>({b,e:eval_(b)}));
+  const ord={rot:0,gelb:1,gruen:2};bs.sort((x,y)=>ord[x.e.a]-ord[y.e.a]||pname(x.b).localeCompare(pname(y.b)));
+  const n={rot:0,gelb:0,gruen:0};bs.forEach(x=>n[x.e.a]++);
+  const au=aufgOf(cur),sum=bs.reduce((s,x)=>s+x.e.sum,0)+au.reduce((s,x)=>s+myShare(x),0),bud=Number(A.budget)||0;
+  const gifts=bs.flatMap(x=>giftsOf(x.b.id)).filter(byMe);
+  const unter=gifts.filter(g=>g.status==='bestellt'||g.status==='versandt').length,nb=gifts.filter(g=>g.status==='idee').length;
+  const dt=daysTo(A.datum);
+  const ok=bs.length&&!n.rot;
+  const frei=Object.values(S.personen).filter(p=>!bs.some(x=>x.b.person===p.id)).sort((x,y)=>x.name.localeCompare(y.name));
+  return `<div class="card"><div class="f">${anlassSelect()}${dt!==null?`<span class="mu">${dt>=0?'noch '+dt+' Tage':'vorbei'}</span>`:''}</div>
+  <div class="f" style="justify-content:space-between"><div class="banner ${ok?'ok':'no'}">Alle bedacht? ${ok?'✔ Ja':bs.length?'Noch nicht – '+n.rot+' offen':'Noch keine Personen'}</div><button class="b" data-act="stand">Stand teilen</button></div>
+  <div class="chips"><span class="chip">🔴 ${n.rot}</span><span class="chip">🟡 ${n.gelb}</span><span class="chip">🟢 ${n.gruen}</span>
+  <span class="chip">${nb} nicht bestellt</span><span class="chip">${unter} unterwegs</span><span class="chip">${bs.length} Personen</span><span class="chip">${au.filter(x=>x.status!=='erledigt').length} Aufgaben offen</span></div>
+  ${bud?`<div class="mu" style="margin-top:8px">Budget: ${eur(sum)} von ${eur(bud)}</div><div class="bar${sum>bud?' over':''}"><i style="width:${Math.min(100,sum/bud*100)}%"></i></div>`:`<div class="mu" style="margin-top:8px">Ausgaben: ${eur(sum)}</div>`}
+  </div>
+  <div class="card"><h3>Personen bei diesem Anlass</h3>
+  ${bs.length?bs.map(x=>`<div class="row" data-act="bed" data-v="${esc(x.b.id)}"><span class="dot ${x.e.a}"></span><div class="grow"><div>${esc(pname(x.b))}</div><div class="mu">${esc(x.e.o.join(' · ')||'alles erledigt')}</div></div><div class="mu">${eur(x.e.sum)}${x.e.bud?' / '+eur(x.e.bud):''}</div></div>`).join(''):'<div class="mu">Noch niemand zugeordnet.</div>'}
+  <div class="f" style="margin-top:10px">${frei.length?`<select id="addp">${frei.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select><button class="o" data-act="addbed">Hinzufügen</button><button class="o" data-act="addall">Alle hinzufügen</button>`:''}
+  <button class="o" data-act="tab" data-v="personen">Neue Person</button></div></div>`;
+}
+function vPersonen(){
+  const l=Object.values(S.personen).sort((x,y)=>x.name.localeCompare(y.name));
+  return `<div class="card"><h3>Neue Person</h3><div class="f"><input id="pn" placeholder="Name"><select id="pk">${Object.entries(KANAL).map(([k,v])=>`<option value="${k}">${k==='offen'?'Standard-Gruß':v}</option>`).join('')}</select><button class="b" data-act="addp">Anlegen</button></div></div>
+  <div class="card"><h3>Personen (${l.length})</h3>${l.map(p=>`<div class="row" data-act="editp" data-v="${esc(p.id)}"><div class="grow"><div>${esc(p.name)}</div><div class="mu">${esc([p.tel,p.adr,p.kanal&&p.kanal!=='offen'?'Standard: '+KANAL[p.kanal]:''].filter(Boolean).join(' · '))}</div></div></div>`).join('')||'<div class="mu">Noch keine Personen.</div>'}</div>`;
+}
+function vAnlaesse(){
+  const l=Object.values(S.anlaesse).sort((x,y)=>(x.datum||'').localeCompare(y.datum||''));
+  return `<div class="card"><h3>Neuer Anlass</h3><div class="f"><label>Name<input id="an" placeholder="z. B. Weihnachten 2026"></label><label>Datum des Anlasses<input id="ad" type="date"></label><label>Gesamtbudget €<input id="ab" type="number" min="0" style="width:120px"></label><button class="b" data-act="adda">Anlegen</button></div></div>
+  <div class="card"><h3>Anlässe</h3>${l.map(a=>`<div class="row" data-act="edita" data-v="${esc(a.id)}"><div class="grow"><div>${esc(a.name)}${a.id===cur?' <span class="mu">(aktiv)</span>':''}</div><div class="mu">${esc([a.datum?new Date(a.datum+'T00:00:00').toLocaleDateString('de-DE'):'',a.budget?'Budget '+eur(a.budget):'',bedOf(a.id).length+' Personen'].filter(Boolean).join(' · '))}</div></div></div>`).join('')||'<div class="mu">Noch keine Anlässe.</div>'}</div>`;
+}
+
+/* ---------- Dialoge ---------- */
+function openDlg(title,body){const d=$('#dlg');d.innerHTML=`<div class="hd"><span>${esc(title)}</span><button data-act="close">×</button></div><div class="bd">${body}</div>`;if(!d.open)d.showModal()}
+function opts(m,v){return Object.entries(m).map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${t}</option>`).join('')}
+function dlgBed(id){
+  const b=S.bed[id];if(!b)return;const e=eval_(b),gs=giftsOf(id);
+  openDlg(pname(b)+' – '+((S.anlaesse[b.anlass]||{}).name||''),`
+  <h3>Gruß</h3><div class="f"><label>Weg<select data-c="bed" data-i="${esc(id)}" data-f="kanal">${opts(KANAL,b.kanal)}</select></label>
+  <label>Status<select data-c="bed" data-i="${esc(id)}" data-f="gstat">${opts(GSTAT,b.gstat)}</select></label></div>
+  <h3>Geschenk</h3><div class="f"><label>Geschenk?<select data-c="bed" data-i="${esc(id)}" data-f="gmod">${opts(GMOD,b.gmod)}</select></label>
+  <label>Budget € für diese Person<input type="number" min="0" value="${esc(b.budget||'')}" data-c="bed" data-i="${esc(id)}" data-f="budget" style="width:130px"></label>
+  <span class="mu">verplant: ${eur(e.sum)}</span></div>
+  <span class="mu">Fürs Budget zählt nur mein Anteil. Auch Geschenke anderer, die ich besorge, hier erfassen.</span>
+  ${b.gmod!=='offen'||gs.length?gs.map(giftHtml).join('')+`<button class="o" data-act="addg" data-v="${esc(id)}">+ Geschenk</button>`:''}
+  <div class="f" style="margin-top:16px;justify-content:space-between"><button class="d" data-act="delbed" data-v="${esc(id)}">${armDel===id?'Wirklich vom Anlass entfernen?':'Vom Anlass entfernen'}</button><button class="b" data-act="close">Fertig</button></div>`);
+}
+function dlgP(id){
+  const p=S.personen[id];if(!p)return;
+  openDlg(p.name,`<div class="f"><label>Name<input value="${esc(p.name)}" data-c="personen" data-i="${esc(id)}" data-f="name"></label>
+  <label>Telefon / WhatsApp<input value="${esc(p.tel||'')}" data-c="personen" data-i="${esc(id)}" data-f="tel"></label></div>
+  <div class="f"><label style="flex:1">Adresse (für Karten)<input value="${esc(p.adr||'')}" data-c="personen" data-i="${esc(id)}" data-f="adr"></label></div>
+  <div class="f"><label>Standard-Gruß<select data-c="personen" data-i="${esc(id)}" data-f="kanal">${opts(KANAL,p.kanal)}</select></label>
+  <label style="flex:1">Notizen (Größen, Vorlieben)<input value="${esc(p.notiz||'')}" data-c="personen" data-i="${esc(id)}" data-f="notiz"></label></div>
+  <div class="f" style="justify-content:space-between;margin-top:14px"><button class="d" data-act="delp" data-v="${esc(id)}">${armDel===id?'Wirklich löschen (auch aus allen Anlässen)?':'Person löschen'}</button><button class="b" data-act="close">Fertig</button></div>`);
+}
+function dlgA(id){
+  const a=S.anlaesse[id];if(!a)return;
+  const andere=Object.values(S.anlaesse).filter(x=>x.id!==id);
+  openDlg(a.name,`<div class="f"><label>Name<input value="${esc(a.name)}" data-c="anlaesse" data-i="${esc(id)}" data-f="name"></label>
+  <label>Datum<input type="date" value="${esc(a.datum||'')}" data-c="anlaesse" data-i="${esc(id)}" data-f="datum"></label>
+  <label>Gesamtbudget €<input type="number" min="0" value="${esc(a.budget||'')}" data-c="anlaesse" data-i="${esc(id)}" data-f="budget" style="width:120px"></label></div>
+  <div class="f"><button class="o" data-act="aktiv" data-v="${esc(id)}">Im Cockpit anzeigen</button></div>
+  ${andere.length?`<h3>Personen übernehmen</h3><div class="f"><select id="src">${andere.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select><button class="o" data-act="copy" data-v="${esc(id)}">Personen, Gruß-Weg und Budget übernehmen</button></div>`:''}
+  <div class="f" style="justify-content:space-between;margin-top:14px"><button class="d" data-act="dela" data-v="${esc(id)}">${armDel===id?'Wirklich löschen (inkl. Zuordnungen)?':'Anlass löschen'}</button><button class="b" data-act="close">Fertig</button></div>`);
+}
+function newBed(anlass,pid,src){
+  const p=S.personen[pid];if(!p||bedOf(anlass).some(b=>b.person===pid))return;
+  put('bed',{id:uid(),anlass,person:pid,kanal:(src&&src.kanal)||p.kanal||'offen',gstat:'offen',gmod:'offen',budget:(src&&src.budget)||''});
+}
+
+
+/* ---------- E-Mail-Auswertung ---------- */
+function qp(x){return x.replace(/=\r?\n/g,'').replace(/(=[0-9A-F]{2})+/gi,m=>{try{return new TextDecoder().decode(new Uint8Array(m.slice(1).split('=').map(h=>parseInt(h,16))))}catch(e){return m}})}
+function b64(x){try{const b=atob(x.replace(/\s/g,''));return new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0)))}catch(e){return ''}}
+function hdrDec(x){return (x||'').replace(/=\?[^?]+\?([BQ])\?([^?]*)\?=/gi,(m,e,t)=>e.toUpperCase()==='B'?b64(t):qp(t.replace(/_/g,' ')))}
+function mailText(raw){
+  if(!/^(Subject|From|Received|Return-Path|MIME-Version):/im.test(raw.slice(0,3000)))return{subj:'',body:raw};
+  const subj=hdrDec(((raw.match(/^Subject:(.*(?:\r?\n[ \t].*)*)/im)||[])[1]||'').replace(/\r?\n[ \t]/g,' ').trim());
+  const parts=raw.split(/\r?\n--[^\r\n]+/);let out='';
+  for(const p of parts){const i=p.search(/\r?\n\r?\n/);if(i<0)continue;const h=p.slice(0,i),b=p.slice(i).trim();
+    if(!/content-type:\s*text\/(plain|html)/i.test(h)&&parts.length>1)continue;
+    let d=/base64/i.test(h)?b64(b):/quoted-printable/i.test(h)?qp(b):b;
+    if(/text\/html/i.test(h))d=d.replace(/<a [^>]*href="([^"]+)"[^>]*>/gi,' $1 ').replace(/<style[\s\S]*?<\/style>/gi,'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&');
+    out+=d+'\n'}
+  return{subj,body:out||raw};
+}
+const CARR=[['DHL',/\bDHL\b/i,n=>'https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode='+n],['DPD',/\bDPD\b/i,n=>'https://tracking.dpd.de/status/de_DE/parcel/'+n],['UPS',/\bUPS\b/,n=>'https://www.ups.com/track?loc=de_DE&tracknum='+n],['GLS',/\bGLS\b/,n=>'https://gls-group.com/DE/de/paketverfolgung?match='+n],['Hermes',/Hermes/i,null]];
+function parseMail(raw){
+  const{subj,body}=mailText(raw),t=subj+'\n'+body,r={subj};
+  const link=(t.match(/https:\/\/[^\s"'<>]*(track|sendung|verfolg|parcel|paket)[^\s"'<>]*/i)||[])[0];
+  let nr=(t.match(/\b1Z[0-9A-Z]{16}\b/)||[])[0]||(t.match(/(?:Sendungs|Tracking|Paket|Trackings?)[- ]?(?:nummer|nr\.?|ID|code)\s*[:#]?\s*([A-Z0-9]{8,35})/i)||[])[1];
+  const c=CARR.find(x=>x[1].test(t));r.carrier=c?c[0]:'';r.nr=nr||'';
+  r.track=link||(nr?(c&&c[2]?c[2](nr):'https://t.17track.net/de#nums='+nr):'');
+  r.bestnr=(t.match(/(?:Bestell|Auftrags)[- ]?(?:nummer|nr\.?)\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{4,30})/i)||[])[1]||'';
+  const a=(t.match(/(?:Gesamtbetrag|Gesamtsumme|Gesamt|Summe|Endbetrag|Total)[^0-9\n]{0,25}(\d{1,5}(?:\.\d{3})*,\d{2})/i)||[])[1];r.betrag=a?a.replace(/\./g,'').replace(',','.'):'';
+  r.status=/zugestellt|wurde geliefert|ist angekommen|delivered/i.test(t)?'geliefert':/versandt|verschickt|unterwegs|auf dem weg|shipped|in zustellung/i.test(t)?'versandt':/bestellbest|bestellung.{0,30}(eingegangen|erhalten)|danke für ihre bestellung|order confirm/i.test(t)?'bestellt':'';
+  return r;
+}
+function applyMail(id,raw){
+  const g=norm(S.gesch[id]),r=parseMail(raw),o=Object.assign({},g),k=Object.keys(STAT),f=[];
+  if(r.status&&k.indexOf(r.status)>k.indexOf(g.status)){o.status=r.status;f.push('Status '+STAT[r.status])}
+  if(r.track&&!safeUrl(g.track)){o.track=r.track;f.push('Tracking '+(r.carrier||'')+' '+(r.nr||''))}
+  if(r.bestnr&&!g.bestnr){o.bestnr=r.bestnr;f.push('Bestellnr. '+r.bestnr)}
+  if(r.betrag&&!g.ist){o.ist=r.betrag;f.push('Betrag '+eur(r.betrag))}
+  const d=new Date().toLocaleDateString('de-DE');
+  o.verlauf=(g.verlauf||[]).concat(d+': '+(r.subj?r.subj.slice(0,80)+' – ':'E-Mail – ')+(f.length?f.join(', '):'nichts Neues erkannt')).slice(-12);
+  put('gesch',o);
+}
+
+/* ---------- Ereignisse ---------- */
+document.addEventListener('click',ev=>{
+  if(ev.target.closest('select,input,textarea,a,label'))return;
+  const t=ev.target.closest('[data-act],[data-tab]');if(!t)return;
+  if(t.dataset.tab){tab=t.dataset.tab;render();return}
+  const a=t.dataset.act,v=t.dataset.v,d=$('#dlg');
+  const keepArm=['delg','delbed','delp','dela','delaufg'].includes(a);if(!keepArm)armDel=null;
+  const arm=id=>{if(armDel!==id){armDel=id;return false}armDel=null;return true};
+  switch(a){
+    case 'tab':tab=v;render();break;
+    case 'close':d.close();render();break;
+    case 'bed':dlgBed(v);break;
+    case 'editp':dlgP(v);break;
+    case 'edita':dlgA(v);break;
+    case 'addp':{const n=$('#pn').value.trim();if(!n)return;put('personen',{id:uid(),name:n,kanal:$('#pk').value});render();break}
+    case 'adda':{const n=$('#an').value.trim();if(!n)return;const o={id:uid(),name:n,datum:$('#ad').value,budget:$('#ab').value};put('anlaesse',o);cur=o.id;try{localStorage.setItem('ab.cur',cur)}catch(e){}render();break}
+    case 'addbed':newBed(cur,$('#addp').value);render();break;
+    case 'addall':Object.keys(S.personen).forEach(p=>newBed(cur,p));render();break;
+    case 'addg':put('gesch',{id:uid(),bed:v,titel:'',status:'idee',plan:'',ist:'',link:'',track:''});dlgBed(v);break;
+    case 'delg':{const g=S.gesch[v];if(arm(v))drop('gesch',v);dlgBed(g.bed);break}
+    case 'delbed':if(arm(v)){giftsOf(v).forEach(g=>drop('gesch',g.id));drop('bed',v);d.close();render()}else dlgBed(v);break;
+    case 'delp':if(arm(v)){Object.values(S.bed).filter(b=>b.person===v).forEach(b=>{giftsOf(b.id).forEach(g=>drop('gesch',g.id));drop('bed',b.id)});drop('personen',v);d.close();render()}else dlgP(v);break;
+    case 'dela':if(arm(v)){bedOf(v).forEach(b=>{giftsOf(b.id).forEach(g=>drop('gesch',g.id));drop('bed',b.id)});drop('anlaesse',v);d.close();render()}else dlgA(v);break;
+    case 'aktiv':cur=v;try{localStorage.setItem('ab.cur',cur)}catch(e){}tab='cockpit';d.close();render();break;
+    case 'adds':case 'rms':{const c=t.dataset.c||'gesch',o=norm(S[c][v]);let s=o.schenker.slice();
+      if(a==='adds')s.push({p:Object.keys(S.personen)[0]||'ich',w:'0',bez:false});else s.splice(Number(t.dataset.x),1);
+      put(c,Object.assign({},o,{schenker:s}));c==='aufg'?dlgAufg(v):dlgBed(o.bed);break}
+    case 'aufg':dlgAufg(v);break;
+    case 'addaufg':{const n=$('#atx').value.trim();if(!n)return;const w=$('#awer').value;put('aufg',{id:uid(),anlass:cur,titel:n,wer:w,frist:$('#afr').value,status:'offen',notiz:'',plan:'',ist:'',teil:'prozent',besorger:w,schenker:[{p:'ich',w:'100',bez:false}]});render();break}
+    case 'delaufg':if(arm(v)){drop('aufg',v);d.close();render()}else dlgAufg(v);break;
+    case 'stand':dlgStand();break;
+    case 'cpst':{const x=$('#sttx');(navigator.clipboard?navigator.clipboard.writeText(x.value):Promise.reject()).then(()=>t.textContent='Kopiert ✓').catch(()=>{x.select();t.textContent='Markiert – bitte kopieren'});break}
+    case 'ausgl':posten().filter(x=>x.wer===v&&!x.bez).forEach(x=>{const o=norm(S[x.c][x.g.id]);put(x.c,Object.assign({},o,{schenker:o.schenker.map((s,j)=>j===x.i?Object.assign({},s,{bez:true}):s)}))});render();break;
+    case 'mail':{const gid=v||mailOpen;mailOpen=v||null;if(gid&&S.gesch[gid])dlgBed(S.gesch[gid].bed);break}
+    case 'mailgo':{const f=$('#mailf').files[0];const go=txt=>{applyMail(v,txt);mailOpen=null;dlgBed(S.gesch[v].bed)};if(f){f.text().then(go)}else{const x=$('#mailtx').value;if(x.trim())go(x)}break}
+    case 'sett':dlgSett();break;
+    case 'glogin':login(true).then(()=>{sync().then(()=>dlgSett())}).catch(e=>dlgSett(e.message==='noid'?'Google Drive ist noch nicht eingerichtet (config.js).':'Anmeldung nicht abgeschlossen. Pop-ups erlauben und erneut versuchen.'));break;
+    case 'glogout':try{google.accounts.oauth2.revoke(tok,()=>{})}catch(e){}tok=null;LS.del('ab.tok');setSync('login');dlgSett();break;
+    case 'syncnow':sync().then(()=>dlgSett());break;
+    case 'sharest':navigator.share({text:$('#sttx').value}).catch(()=>{});break;
+    case 'logo':$('#pic').click();break;
+    case 'copy':{const s=$('#src').value;bedOf(s).forEach(b=>newBed(v,b.person,b));d.close();cur=v;tab='cockpit';render();break}
+  }
+});
+document.addEventListener('change',ev=>{
+  const t=ev.target;
+  if(t.id&&t.id.startsWith('st_')){dlgStand();return}
+  if(t.name==='md'){mode=t.value;LS.set('ab.mode',mode);setSync(mode==='drive'?(tokOk()?'busy':'login'):'lokal');if(mode==='drive')sync();dlgSett();return}
+  if(t.dataset.act==='pick'){cur=t.value;try{localStorage.setItem('ab.cur',cur)}catch(e){}render();return}
+  const c=t.dataset.c,i=t.dataset.i,f=t.dataset.f;if(!c||!S[c][i])return;
+  let o;
+  if(f.startsWith('s:')){const[,ix,k]=f.split(':');o=norm(S[c][i]);o=Object.assign({},o,{schenker:o.schenker.map((s,j)=>j==ix?Object.assign({},s,{[k]:t.type==='checkbox'?t.checked:t.value}):s)})}
+  else{o=Object.assign({},c==='gesch'||c==='aufg'?norm(S[c][i]):S[c][i]);if(o[f]===t.value)return;o[f]=t.value}
+  put(c,o);
+  if(!$('#dlg').open){render();return}
+  if(c==='aufg'){if(t.tagName==='SELECT'||t.type==='checkbox'||/^(plan|ist)$/.test(f)||f.startsWith('s:'))dlgAufg(i)}
+  else if(c==='bed'&&(f==='gmod'||f==='kanal'))dlgBed(i);
+  else if(c==='gesch'&&(t.tagName==='SELECT'||t.type==='checkbox'||/^(link|track|plan|ist)$/.test(f)||f.startsWith('s:')))dlgBed(o.bed);
+});
+$('#pic').addEventListener('change',ev=>{const f=ev.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=160;const x=c.getContext('2d'),m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,160,160);put('einst',{id:'logo',img:c.toDataURL('image/jpeg',0.8)});URL.revokeObjectURL(im.src);render()};im.src=URL.createObjectURL(f);ev.target.value=''});
+$('#dlg').addEventListener('dragover',e=>{if(e.target.id==='mailtx')e.preventDefault()});
+$('#dlg').addEventListener('drop',e=>{if(e.target.id!=='mailtx'||!e.dataTransfer.files.length)return;e.preventDefault();e.dataTransfer.files[0].text().then(x=>e.target.value=x)});
+$('#dlg').addEventListener('close',()=>{armDel=null;mailOpen=null;render()});
+initStore();
+</script>
+</body>
