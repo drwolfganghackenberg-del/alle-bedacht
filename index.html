@@ -287,15 +287,24 @@ function vCockpit(){
   <span class="chip">${nb} nicht bestellt</span><span class="chip">${unter} unterwegs</span><span class="chip">${bs.length} Personen</span><span class="chip">${au.filter(x=>x.status!=='erledigt').length} Aufgaben offen</span></div>
   ${bud?`<div class="mu" style="margin-top:8px">Budget: ${eur(sum)} von ${eur(bud)}</div><div class="bar${sum>bud?' over':''}"><i style="width:${Math.min(100,sum/bud*100)}%"></i></div>`:`<div class="mu" style="margin-top:8px">Ausgaben: ${eur(sum)}</div>`}
   </div>
-  <div class="card"><h3>Personen bei diesem Anlass</h3>
-  ${bs.length?bs.map(x=>`<div class="row" data-act="bed" data-v="${esc(x.b.id)}"><span class="dot ${x.e.a}"></span><div class="grow"><div>${esc(pname(x.b))}</div><div class="mu">${esc(x.e.o.join(' · ')||'alles erledigt')}</div></div><div class="mu">${eur(x.e.sum)}${x.e.bud?' / '+eur(x.e.bud):''}</div></div>`).join(''):'<div class="mu">Noch niemand zugeordnet.</div>'}
-  <div class="f" style="margin-top:10px">${frei.length?`<select id="addp">${frei.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select><button class="o" data-act="addbed">Hinzufügen</button><button class="o" data-act="addall">Alle hinzufügen</button>`:''}
-  <button class="o" data-act="tab" data-v="personen">Neue Person</button></div></div>`;
+  <div class="card"><h3>Planung: Wer wird bedacht?</h3>
+  <div class="mu" style="margin-bottom:6px">Haken = bei diesem Anlass dabei. Auf den Namen tippen für Geschenk-Details.</div>
+  ${plan()}
+  <div class="f" style="margin-top:10px"><input id="qp" placeholder="Neue Person"><button class="o" data-act="qadd">Hinzufügen</button>${frei.length?'<button class="o" data-act="addall">Alle anhaken</button>':''}</div></div>`;
+}
+function plan(){
+  const ps=Object.values(S.personen).sort((x,y)=>x.name.localeCompare(y.name)),bm={};bedOf(cur).forEach(b=>bm[b.person]=b);
+  const ord={rot:0,gelb:1,gruen:2};
+  return ps.map(p=>{const b=bm[p.id],e=b?eval_(b):null;
+    return `<div class="row" style="cursor:default;flex-wrap:wrap"><input type="checkbox" data-dabei="${esc(p.id)}"${b?' checked':''} style="width:22px;height:22px">
+    ${e?`<span class="dot ${e.a}"></span>`:'<span class="dot" style="background:var(--bd)"></span>'}
+    <div class="grow" ${b?`data-act="bed" data-v="${esc(b.id)}" style="cursor:pointer"`:''}><div>${esc(p.name)}</div>${e?`<div class="mu">${esc(e.o.join(' · ')||'alles erledigt')}${e.sum?' · '+eur(e.sum):''}</div>`:''}</div>
+    ${b?`<label>Geschenk<select data-c="bed" data-i="${esc(b.id)}" data-f="gmod">${opts(GMOD,b.gmod)}</select></label><label>Gruß<select data-c="bed" data-i="${esc(b.id)}" data-f="kanal">${opts(KANAL,b.kanal)}</select></label>`:''}</div>`}).join('')||'<div class="mu">Noch keine Personen. Unten eintragen.</div>';
 }
 function vPersonen(){
   const l=Object.values(S.personen).sort((x,y)=>x.name.localeCompare(y.name));
-  return `<div class="card"><h3>Neue Person</h3><div class="f"><input id="pn" placeholder="Name"><select id="pk">${Object.entries(KANAL).map(([k,v])=>`<option value="${k}">${k==='offen'?'Standard-Gruß':v}</option>`).join('')}</select><button class="b" data-act="addp">Anlegen</button></div></div>
-  <div class="card"><h3>Personen (${l.length})</h3>${l.map(p=>`<div class="row" data-act="editp" data-v="${esc(p.id)}"><div class="grow"><div>${esc(p.name)}</div><div class="mu">${esc([p.tel,p.adr,p.kanal&&p.kanal!=='offen'?'Standard: '+KANAL[p.kanal]:''].filter(Boolean).join(' · '))}</div></div></div>`).join('')||'<div class="mu">Noch keine Personen.</div>'}</div>`;
+  return `<div class="card"><h3>Neue Person</h3><div class="f"><input id="pn" placeholder="Name"><select id="pk">${Object.entries(KANAL).map(([k,v])=>`<option value="${k}">${k==='offen'?'Standard-Gruß':v}</option>`).join('')}</select><select id="pg"><option value="offen">Standard-Geschenk</option><option value="ja">Geschenk: Ja</option><option value="keins">Kein Geschenk</option></select><button class="b" data-act="addp">Anlegen</button></div></div>
+  <div class="card"><h3>Personen (${l.length})</h3>${l.map(p=>`<div class="row" data-act="editp" data-v="${esc(p.id)}"><div class="grow"><div>${esc(p.name)}</div><div class="mu">${esc([p.tel,p.adr,p.kanal&&p.kanal!=='offen'?'Gruß: '+KANAL[p.kanal]:'',p.gstd==='ja'?'Geschenk: Ja':p.gstd==='keins'?'Kein Geschenk':''].filter(Boolean).join(' · '))}</div></div></div>`).join('')||'<div class="mu">Noch keine Personen.</div>'}</div>`;
 }
 function vAnlaesse(){
   const l=Object.values(S.anlaesse).sort((x,y)=>(x.datum||'').localeCompare(y.datum||''));
@@ -324,6 +333,7 @@ function dlgP(id){
   <label>Telefon / WhatsApp<input value="${esc(p.tel||'')}" data-c="personen" data-i="${esc(id)}" data-f="tel"></label></div>
   <div class="f"><label style="flex:1">Adresse (für Karten)<input value="${esc(p.adr||'')}" data-c="personen" data-i="${esc(id)}" data-f="adr"></label></div>
   <div class="f"><label>Standard-Gruß<select data-c="personen" data-i="${esc(id)}" data-f="kanal">${opts(KANAL,p.kanal)}</select></label>
+  <label>Standard-Geschenk<select data-c="personen" data-i="${esc(id)}" data-f="gstd">${opts(GMOD,p.gstd)}</select></label>
   <label style="flex:1">Notizen (Größen, Vorlieben)<input value="${esc(p.notiz||'')}" data-c="personen" data-i="${esc(id)}" data-f="notiz"></label></div>
   <div class="f" style="justify-content:space-between;margin-top:14px"><button class="d" data-act="delp" data-v="${esc(id)}">${armDel===id?'Wirklich löschen (auch aus allen Anlässen)?':'Person löschen'}</button><button class="b" data-act="close">Fertig</button></div>`);
 }
@@ -339,7 +349,7 @@ function dlgA(id){
 }
 function newBed(anlass,pid,src){
   const p=S.personen[pid];if(!p||bedOf(anlass).some(b=>b.person===pid))return;
-  put('bed',{id:uid(),anlass,person:pid,kanal:(src&&src.kanal)||p.kanal||'offen',gstat:'offen',gmod:'offen',budget:(src&&src.budget)||''});
+  put('bed',{id:uid(),anlass,person:pid,kanal:(src&&src.kanal)||p.kanal||'offen',gstat:'offen',gmod:p.gstd||'offen',budget:(src&&src.budget)||''});
 }
 
 
@@ -395,9 +405,10 @@ document.addEventListener('click',ev=>{
     case 'bed':dlgBed(v);break;
     case 'editp':dlgP(v);break;
     case 'edita':dlgA(v);break;
-    case 'addp':{const n=$('#pn').value.trim();if(!n)return;put('personen',{id:uid(),name:n,kanal:$('#pk').value});render();break}
+    case 'addp':{const n=$('#pn').value.trim();if(!n)return;put('personen',{id:uid(),name:n,kanal:$('#pk').value,gstd:$('#pg').value});render();break}
     case 'adda':{const n=$('#an').value.trim();if(!n)return;const o={id:uid(),name:n,datum:$('#ad').value,budget:$('#ab').value};put('anlaesse',o);cur=o.id;try{localStorage.setItem('ab.cur',cur)}catch(e){}render();break}
     case 'addbed':newBed(cur,$('#addp').value);render();break;
+    case 'qadd':{const n=$('#qp').value.trim();if(!n)return;const o={id:uid(),name:n,kanal:'offen',gstd:'offen'};put('personen',o);newBed(cur,o.id);render();break}
     case 'addall':Object.keys(S.personen).forEach(p=>newBed(cur,p));render();break;
     case 'addg':put('gesch',{id:uid(),bed:v,titel:'',status:'idee',plan:'',ist:'',link:'',track:''});dlgBed(v);break;
     case 'delg':{const g=S.gesch[v];if(arm(v))drop('gesch',v);dlgBed(g.bed);break}
@@ -427,6 +438,9 @@ document.addEventListener('click',ev=>{
 });
 document.addEventListener('change',ev=>{
   const t=ev.target;
+  if(t.dataset.dabei){const pid=t.dataset.dabei,b=bedOf(cur).find(x=>x.person===pid);
+    if(t.checked)newBed(cur,pid);else if(b){if(giftsOf(b.id).length){t.checked=true;t.closest('.row').querySelector('.mu')&&(t.closest('.row').querySelector('.mu').textContent='Erst die Geschenke dieser Person löschen.');return}drop('bed',b.id)}
+    render();return}
   if(t.id&&t.id.startsWith('st_')){dlgStand();return}
   if(t.name==='md'){mode=t.value;LS.set('ab.mode',mode);setSync(mode==='drive'?(tokOk()?'busy':'login'):'lokal');if(mode==='drive')sync();dlgSett();return}
   if(t.dataset.act==='pick'){cur=t.value;try{localStorage.setItem('ab.cur',cur)}catch(e){}render();return}
