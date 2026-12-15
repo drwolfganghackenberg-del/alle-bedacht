@@ -55,6 +55,9 @@ input[type=checkbox]{width:22px;height:22px;flex:none}
 .st{font-size:13px;background:var(--bg);border-radius:12px;padding:2px 10px;white-space:nowrap}.st.ok{background:#e6f4ea;color:var(--gruen)}
 .lk{background:none;border:0;color:var(--p);font:inherit;font-size:14px;padding:2px 0;cursor:pointer}.lk+.lk,.f a+.lk{margin-left:14px}
 .fc{border:1px solid var(--bd);background:#fff;color:var(--tx);border-radius:14px;padding:3px 10px;font-size:13px;cursor:pointer}.fc.on{background:var(--p);color:#fff;border-color:var(--p)}
+.r3{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0 2px;cursor:pointer}.r3>span:first-child{min-width:0}.r3>span:last-child{min-width:62px;text-align:right;font-size:14px}
+.rl{padding:0 0 8px;border-bottom:1px solid var(--bd)}.rl:last-child{border-bottom:0}.sub{color:var(--mu);font-size:13px}
+details.card>summary{cursor:pointer;list-style:none}details.card>summary::-webkit-details-marker{display:none}details.card>summary h3{display:inline}
 .ic{border:1px solid var(--bd);background:#fff;color:var(--p);border-radius:14px;padding:2px 9px;font-size:13px;line-height:20px;cursor:pointer;white-space:nowrap}
 .qg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.qg button{min-height:42px;font-size:14px;padding:6px 8px}.qg button.on{background:var(--p);color:#fff;border-color:var(--p)}
 h3{margin:4px 0 8px;font-size:16px;font-weight:500}
@@ -255,7 +258,9 @@ function shareIn(){
   openDlg('Mail zuordnen',`<div class="mu" style="margin-bottom:8px">Zu welchem Geschenk gehört diese Mail?</div>${gs.map(g=>`<div class="row" data-act="pickmail" data-v="${esc(g.id)}"><div class="grow"><div>${esc(gInfo(g))}</div><div class="mu">${esc(((S.anlaesse[anl(g)]||{}).name||'')+' · '+STAT[g.status])}</div></div></div>`).join('')||'<div class="mu">Noch kein Geschenk angelegt, das Sie besorgen. Bitte zuerst eins anlegen.</div>'}
   <div class="f" style="justify-content:flex-end;margin-top:10px"><button class="o" data-act="close">Abbrechen</button></div>`);
 }
-const VER='2.8';
+const VER='2.9';
+document.addEventListener('submit',ev=>{if(ev.target.id!=='qaf')return;ev.preventDefault();const n=($('#qat')||{}).value.trim();if(!n)return;
+  put('aufg',{id:uid(),anlass:cur,titel:n,wer:'ich',frist:'',status:'offen',notiz:'',plan:'',ist:'',teil:'prozent',besorger:'ich',schenker:[{p:'ich',w:'100',bez:false}]});render();setTimeout(()=>{const q=$('#qat');q&&q.focus()},30)});
 document.addEventListener('submit',ev=>{if(ev.target.id!=='qpf')return;ev.preventDefault();const n=($('#qp')||{}).value.trim();if(!n)return;
   let p=Object.values(S.personen).find(x=>x.name.toLowerCase()===n.toLowerCase());if(!p){p={id:uid(),name:n,kanal:'offen',gstd:'offen'};put('personen',p)}newBed(cur,p.id);render();setTimeout(()=>{const q=$('#qp');q&&q.focus()},30)});
 function initStore(){
@@ -279,7 +284,7 @@ function dlgSett(msg){
   <div class="f">${tokOk()?'<button class="o" data-act="syncnow">Jetzt synchronisieren</button><button class="d" data-act="glogout">Abmelden</button>':'<button class="b" data-act="glogin">Mit Google anmelden</button>'}</div>`:''}
   ${msg||authMsg?`<div style="color:var(--rot)">${esc(msg||authMsg)}</div>`:''}
   <div class="mu" style="margin-top:12px">Bei Google Drive liegen die Daten in einer versteckten App-Datei in Ihrem eigenen Drive. Nur Sie und diese App haben Zugriff. Bei „Nur dieses Gerät“ verlassen die Daten das Gerät nie.<br><br><b style="font-weight:500">Falls Google „Zugriff blockiert“ meldet:</b> Der App-Betreiber muss (1) Ihre Gmail-Adresse als Testnutzer eintragen und (2) diese Weiterleitungsadresse bei Google hinterlegen: <span style="user-select:all;-webkit-user-select:all;word-break:break-all">${esc(REDIR())}</span><br><br>Gmail-Zugriff: ${hasGmail()?'erlaubt – Mails werden nur auf diesem Gerät gelesen, nichts wird weitergegeben':'nicht erteilt (wird beim ersten „In Gmail suchen“ angefragt)'}.</div>
-  <div class="f" style="justify-content:space-between;margin-top:14px"><span class="mu">Version 2.8 · 15.12.2026</span><button class="b" data-act="close">Fertig</button></div>`);
+  <div class="f" style="justify-content:space-between;margin-top:14px"><span class="mu">Version 2.9 · 15.12.2026</span><button class="b" data-act="close">Fertig</button></div>`);
 }
 /* ---------- Logik ---------- */
 const bedOf=a=>Object.values(S.bed).filter(b=>b.anlass===a);
@@ -328,33 +333,45 @@ function render(){
 const gInfo=g=>g.anlass?(g.titel||'Aufgabe'):(g.titel||'Geschenk')+' für '+pn((S.bed[g.bed]||{}).person);
 const anl=g=>g.anlass||(S.bed[g.bed]||{}).anlass;
 const aufgOf=a=>Object.values(S.aufg).filter(x=>x.anlass===a);
+const lks=L=>L.filter(Boolean).length?`<div class="rl">${L.filter(Boolean).join('')}</div>`:'<div class="rl"></div>';
+const r3=(act,v,t,sub,mid,amt,ok)=>`<div class="r3" data-act="${act}" data-v="${esc(v)}"><span><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t)}</div>${sub?`<div class="sub">${sub}</div>`:''}</span><span class="st${ok?' ok':''}">${esc(mid||'')}</span><span>${amt?eur(amt):''}</span></div>`;
+const sec=(t,n,inner,empty)=>`<div class="card"><h3>${t} (${n})</h3>${n?inner:`<div class="mu">${empty}</div>`}</div>`;
+const done=(n,inner)=>n?`<details class="card"><summary><h3>✓ Erledigt (${n})</h3> <span class="mu">anzeigen</span></summary>${inner}</details>`:'';
+const fr=d=>{if(!d)return '';const x=daysTo(d);return x<0?`<span style="color:var(--rot)">überfällig seit ${fd(d)}</span>`:'bis '+fd(d)};
+const lk=(l,act,v,x)=>`<button class="lk" data-act="${act}" data-v="${esc(v)}"${x?` data-x="${x}"`:''}>${l}</button>`;
 function vBesorg(){
   if(!cur)return vCockpit();
-  const gs=Object.values(S.gesch).filter(g=>(S.bed[g.bed]||{}).anlass===cur&&g.status!=='verschenkt');
-  const row=g=>`<div class="pr"><div class="pt"><b data-act="bed" data-v="${esc(g.bed)}">${esc(gInfo(g))}</b><button class="o sm" data-act="bed" data-v="${esc(g.bed)}">Details</button></div>
-  <div class="mu" style="margin:4px 0 6px">${esc('von '+shares(g).map(s=>pn(s.p)).join(', ')+' · '+eur(cost(g)))}${safeUrl(g.track)?` · <a href="${esc(g.track)}" target="_blank" rel="noopener">Sendung verfolgen</a>`:''}</div>
-  <select data-c="gesch" data-i="${esc(g.id)}" data-f="status" style="width:100%">${opts(STAT,g.status)}</select></div>`;
-  const me=gs.filter(byMe),ot=gs.filter(g=>!byMe(g)&&isMine(g));
-  const pp=Object.values(S.personen).sort((x,y)=>x.name.localeCompare(y.name));
-  return `<div class="card"><div class="f">${anlassSelect()}</div><h3>Neue Besorgung</h3>
-  <div class="f"><label style="flex:1;min-width:160px">Was<input id="bw" placeholder="z. B. Buch"></label><label>Für wen<select id="bf">${pp.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>
-  <label>Von wem<select id="bv">${pOpts('ich')}</select></label><label>Preis €<input id="bp" type="number" min="0" step="0.01" style="width:90px"></label><button class="b" data-act="addbes">Anlegen</button></div>
-  ${pp.length?'':'<div class="mu">Erst unter „Personen“ jemanden anlegen.</div>'}</div><div class="card"><h3>Ich besorge (${me.length})</h3>${me.map(row).join('')||'<div class="mu">Nichts offen.</div>'}</div>
-  ${wunCard()}<div class="card"><h3>Andere besorgen für mich mit (${ot.length})</h3>${ot.map(g=>`<div class="row" data-act="bed" data-v="${esc(g.bed)}"><div class="grow"><div>${esc(gInfo(g))}</div><div class="mu">${esc('besorgt von '+pn(norm(g).besorger)+' · mein Anteil '+eur(myShare(g)))}</div></div></div>`).join('')||'<div class="mu">Nichts.</div>'}</div>`;
+  const A=S.anlaesse[cur],bb=frist(A,'bestellbis',7),gs=Object.values(S.gesch).filter(g=>(S.bed[g.bed]||{}).anlass===cur),fw=g=>'für '+esc(pn((S.bed[g.bed]||{}).person));
+  const zu=gs.filter(g=>byMe(g)&&g.status==='idee'),wu=bedOf(cur).filter(b=>b.wunsch&&!giftsOf(b.id).some(isMine)&&b.gmod!=='keins');
+  const na=gs.filter(g=>byMe(g)&&(g.status==='bestellt'||g.status==='versandt')),ot=gs.filter(g=>!byMe(g)&&isMine(g));
+  const er=gs.filter(g=>byMe(g)&&['geliefert','verpackt','verschenkt'].includes(g.status));
+  const zuH=zu.map(g=>r3('gq',g.id,g.titel||'Geschenk',fw(g)+' · '+fr(bb),'Idee',cost(g))+lks([lk('✓ bestellt','gset1',g.id,'bestellt'),lk('📧 Bestellmail','gsearch',g.id),safeUrl(g.link)?`<a class="lk" href="${esc(g.link)}" target="_blank" rel="noopener">Shop</a>`:''])).join('')
+    +wu.map(b=>r3('bed',b.id,(ws(b)==='keiner'?'Idee: ':'Wunsch: ')+b.wunsch,'für '+esc(pname(b)),'Wunsch','')+lks([lk('Als Geschenk anlegen','wun2g',b.id)])).join('');
+  const naH=na.map(g=>r3('gq',g.id,g.titel||'Geschenk',fw(g),SHORT[g.status],cost(g))+lks([lk('✓ da','gset1',g.id,'geliefert'),safeUrl(g.track)?`<a class="lk" href="${esc(g.track)}" target="_blank" rel="noopener">Sendung</a>`:'',lk('📧 Versandmail','gsearch',g.id)])).join('')
+    +ot.map(g=>r3('gq',g.id,g.titel||'Geschenk',fw(g)+' · besorgt von '+esc(pn(norm(g).besorger)),'bei '+pn(norm(g).besorger),myShare(g))+lks([])).join('');
+  const erH=er.map(g=>r3('gq',g.id,g.titel||'Geschenk',fw(g),SHORT[g.status],cost(g),1)+lks([])).join('');
+  return `<div class="card"><div class="f" style="justify-content:space-between">${anlassSelect()}<button class="lk" data-act="newbes">+ Besorgung für andere</button></div></div>
+  ${sec('Zu besorgen',zu.length+wu.length,zuH,'Nichts mehr zu besorgen.')}${sec('Nachhalten',na.length+ot.length,naH,'Nichts unterwegs.')}${done(er.length,erH)}`;
 }
-function wunCard(){
-  const l=bedOf(cur).filter(b=>b.wunsch&&!giftsOf(b.id).some(isMine));if(!l.length)return '';
-  return `<div class="card"><h3>Wünsche, noch ohne Geschenk (${l.length})</h3>${l.map(b=>`<div class="pr"><div class="pt"><b data-act="bed" data-v="${esc(b.id)}">${esc(pname(b))}: ${esc(b.wunsch)}</b><button class="b sm" data-act="wun2g" data-v="${esc(b.id)}">Als Geschenk anlegen</button></div></div>`).join('')}</div>`;
-}
+function dlgNewBes(){const pp=Object.values(S.personen).sort((x,y)=>x.name.localeCompare(y.name));
+  openDlg('Besorgung erfassen',`<div class="mu" style="margin-bottom:6px">Zum Beispiel: Sie besorgen ein Geschenk, das Mama verschenkt.</div>
+  <div class="f"><label style="flex:1;min-width:160px">Was<input id="bw" placeholder="z. B. Parfum"></label><label>Für wen<select id="bf">${pp.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label></div>
+  <div class="f"><label>Von wem<select id="bv">${pOpts('ich')}</select></label><label>Preis €<input id="bp" type="number" inputmode="decimal" min="0" step="0.01" style="width:100px"></label></div>
+  <div class="f" style="justify-content:space-between;margin-top:12px"><button class="o" data-act="close">Abbrechen</button><button class="b" data-act="addbes">Anlegen</button></div>`)}
 function vGeld(){
-  const l=posten(),by={};l.forEach(x=>(by[x.wer]=by[x.wer]||[]).push(x));
-  const ks=Object.keys(by).sort((a,b)=>pn(a).localeCompare(pn(b)));
-  const tot=l.filter(x=>!x.bez).reduce((s,x)=>s+x.r*x.amt,0);
-  return `<div class="card"><div class="banner ${tot>=0?'ok':'no'}">Saldo gesamt: ${tot>=0?'+':''}${eur(tot)}</div><div class="mu">Plus = andere schulden mir, Minus = ich schulde anderen.</div></div>`+
-  (ks.map(k=>{const xs=by[k],n=xs.filter(x=>!x.bez).reduce((s,x)=>s+x.r*x.amt,0);
-    return `<div class="card"><div class="f" style="justify-content:space-between"><h3>${esc(pn(k))}: ${n>0?'schuldet mir '+eur(n):n<0?'ich schulde '+eur(-n):'ausgeglichen'}</h3>${n?`<button class="o" data-act="ausgl" data-v="${esc(k)}">Ausgleichen</button>`:''}</div>
-    ${xs.map(x=>`<div class="row" style="cursor:default"><input type="checkbox" ${x.bez?'checked':''} data-c="${x.c}" data-i="${esc(x.g.id)}" data-f="s:${x.i}:bez" title="bezahlt"><div class="grow"><div>${esc(gInfo(x.g))}</div><div class="mu">${esc(((S.anlaesse[anl(x.g)]||{}).name||'')+(x.bez?' · bezahlt':''))}</div></div><div style="color:${x.r>0?'var(--gruen)':'var(--rot)'}">${x.r>0?'+':'−'}${eur(x.amt)}</div></div>`).join('')}</div>`}).join('')||'<div class="card mu">Keine offenen Beträge.</div>');
+  const l=posten(),by={};l.filter(x=>!x.bez).forEach(x=>by[x.wer]=(by[x.wer]||0)+x.r*x.amt);
+  const ks=Object.keys(by).filter(k=>Math.abs(by[k])>0.004).sort((a,b)=>pn(a).localeCompare(pn(b)));
+  const zahl=ks.filter(k=>by[k]<0),nach=ks.filter(k=>by[k]>0),er=l.filter(x=>x.bez);
+  const cnt=(k,r)=>l.filter(x=>!x.bez&&x.wer===k&&x.r===r).length;
+  const zH=zahl.map(k=>r3('geldp',k,pn(k),cnt(k,-1)+' Posten · antippen für Einzelheiten','ich zahle',-by[k])+lks([lk('✓ bezahlt','ausgl',k)])).join('');
+  const nH=nach.map(k=>r3('geldp',k,pn(k),cnt(k,1)+' Posten · antippen für Einzelheiten','schuldet mir',by[k])+lks([lk('✓ erhalten','ausgl',k)])).join('');
+  const eH=er.map(x=>r3('geldp',x.wer,gInfo(x.g),esc(pn(x.wer))+' · '+(x.r>0?'an mich':'von mir'),'bezahlt',x.amt,1)+lks([])).join('');
+  const tot=ks.reduce((a,k)=>a+by[k],0);
+  return `<div class="card"><div class="banner ${tot>=0?'ok':'no'}" style="font-size:18px">Saldo: ${tot>=0?'+':''}${eur(tot)}</div><div class="mu">Plus = andere schulden mir · Minus = ich schulde</div></div>
+  ${sec('Zu zahlen',zahl.length,zH,'Sie schulden niemandem etwas.')}${sec('Nachhalten',nach.length,nH,'Niemand schuldet Ihnen etwas.')}${done(er.length,eH)}`;
 }
+function dlgGeldP(k){const xs=posten().filter(x=>x.wer===k);
+  openDlg(pn(k),xs.map(x=>`<div class="row" style="cursor:default"><input type="checkbox" ${x.bez?'checked':''} data-c="${x.c}" data-i="${esc(x.g.id)}" data-f="s:${x.i}:bez" aria-label="bezahlt"><div class="grow"><div>${esc(gInfo(x.g))}</div><div class="mu">${esc(((S.anlaesse[anl(x.g)]||{}).name||''))} · ${x.r>0?'schuldet mir':'ich schulde'}</div></div><div>${eur(x.amt)}</div></div>`).join('')+`<div class="f" style="justify-content:flex-end;margin-top:10px"><button class="b" data-act="close">Fertig</button></div>`)}
 function pOpts(v){return `<option value="ich"${v==='ich'?' selected':''}>Ich</option>`+Object.values(S.personen).sort((x,y)=>x.name.localeCompare(y.name)).map(p=>`<option value="${esc(p.id)}"${p.id===v?' selected':''}>${esc(p.name)}</option>`).join('')}
 function shareBlock(g0,c,lab){
   const g=norm(g0),id=esc(g.id),sh=shares(g),co=cost(g),tot=sh.reduce((a,s)=>a+s.amt,0);
@@ -368,10 +385,15 @@ function shareBlock(g0,c,lab){
 }
 function vAufg(){
   if(!cur)return vCockpit();
-  const l=aufgOf(cur).sort((x,y)=>(x.status==='erledigt')-(y.status==='erledigt')||(x.frist||'9').localeCompare(y.frist||'9'));
-  return `<div class="card"><div class="f">${anlassSelect()}</div></div>${vorCard()}<div class="card"><h3>Neue Aufgabe</h3><div class="f"><label>Was<input id="atx" placeholder="z. B. Hotel buchen"></label><label>Wer<select id="awer">${pOpts('ich')}</select></label><label>Bis<input id="afr" type="date"></label><button class="b" data-act="addaufg">Anlegen</button></div></div>
-  <div class="card"><h3>Aufgaben (${l.filter(x=>x.status!=='erledigt').length} offen)</h3>${l.map(x=>{const d=daysTo(x.frist),late=d!==null&&d<0&&x.status!=='erledigt';
-   return `<div class="row" data-act="aufg" data-v="${esc(x.id)}"><span class="dot ${x.status==='erledigt'?'gruen':late?'rot':'gelb'}"></span><div class="grow"><div>${esc(x.titel)}</div><div class="mu"${late?' style="color:var(--rot)"':''}>${esc([pn(x.wer),x.frist?'bis '+fd(x.frist):'',cost(x)?eur(cost(x)):''].filter(Boolean).join(' · '))}</div><select data-c="aufg" data-i="${esc(x.id)}" data-f="status" style="margin-top:6px">${opts(ASTAT,x.status)}</select></div></div>`}).join('')||'<div class="mu">Noch keine Aufgaben.</div>'}</div>`;
+  const l=aufgOf(cur),srt=(x,y)=>(x.frist||'9').localeCompare(y.frist||'9');
+  const zu=l.filter(x=>x.wer==='ich'&&x.status!=='erledigt').sort(srt),na=l.filter(x=>x.wer!=='ich'&&x.status!=='erledigt').sort(srt),er=l.filter(x=>x.status==='erledigt');
+  const row=(x,mid,ok)=>r3('aufg',x.id,x.titel,fr(x.frist),mid,cost(x),ok)+lks(ok?[]:[lk('✓ erledigt','adv1',x.id,'erledigt')]);
+  return `<div class="card"><div class="f">${anlassSelect()}</div>
+  <form id="qaf" class="f" style="margin-top:6px"><input id="qat" placeholder="+ Aufgabe, z. B. Torte abholen" enterkeyhint="done" style="flex:1"><button class="o sm" type="submit">Hinzufügen</button></form></div>
+  ${sec('Zu tun',zu.length,zu.map(x=>row(x,x.status==='arbeit'?'in Arbeit':'')).join(''),'Nichts zu tun.')}
+  ${vorCard()}
+  ${sec('Nachhalten',na.length,na.map(x=>row(x,pn(x.wer))).join(''),'Niemand anderes hat offene Aufgaben.')}
+  ${done(er.length,er.map(x=>row(x,'erledigt',1)).join(''))}`;
 }
 function dlgAufg(id){
   const x=norm(S.aufg[id]);if(!S.aufg[id])return;const at=f=>`data-c="aufg" data-i="${esc(id)}" data-f="${f}"`;
@@ -732,6 +754,10 @@ document.addEventListener('click',ev=>{
     case 'mdel':mSync();mRows.splice(+t.dataset.x,1);dlgMarken(mFor);break;
     case 'msave':mSave();d.close();tab='aufg';render();break;
     case 'medit':{const x=S.aufg[v];mRows=(x.marken||[{n:cardStats(cur).unfrank,w:portoDef()}]).map(r=>({n:r.n,w:r.w}));dlgMarken(v);break}
+    case 'gset1':{const g=S.gesch[v];if(!g)return;put('gesch',Object.assign({},norm(g),{status:t.dataset.x}));render();break}
+    case 'adv1':{const x=S.aufg[v];if(!x)return;put('aufg',Object.assign({},norm(x),{status:t.dataset.x}));render();break}
+    case 'newbes':dlgNewBes();break;
+    case 'geldp':dlgGeldP(v);break;
     case 'pf':pfilt=t.dataset.x;try{localStorage.setItem('ab.pf',pfilt)}catch(e){}render();break;
     case 'quick':dlgQuick(v);break;
     case 'qg':dlgQG(v);break;
@@ -763,7 +789,7 @@ document.addEventListener('click',ev=>{
     case 'addbes':{const w=$('#bw').value.trim(),f=$('#bf')&&$('#bf').value,v=$('#bv').value;if(!w||!f)return;let b=bedOf(cur).find(x=>x.person===f);const p=S.personen[f]||{};
       if(!b){b={id:uid(),anlass:cur,person:f,kanal:v==='ich'?(p.kanal||'offen'):'keiner',gstat:'offen',gmod:v==='ich'?'ja':'keins',budget:''};put('bed',b)}
       else if(v==='ich'&&b.gmod!=='ja')put('bed',Object.assign({},b,{gmod:'ja'}));
-      put('gesch',{id:uid(),bed:b.id,titel:w,status:'idee',plan:$('#bp').value,ist:'',link:'',track:'',teil:'prozent',besorger:'ich',schenker:[{p:v,w:'100',bez:false}]});render();break}
+      put('gesch',{id:uid(),bed:b.id,titel:w,status:'idee',plan:$('#bp').value,ist:'',link:'',track:'',teil:'prozent',besorger:'ich',schenker:[{p:v,w:'100',bez:false}]});if(d.open)d.close();render();break}
     case 'addall':Object.keys(S.personen).forEach(p=>newBed(cur,p));render();break;
     case 'addg':put('gesch',{id:uid(),bed:v,titel:'',status:'idee',plan:'',ist:'',link:'',track:''});dlgBed(v);break;
     case 'delg':{const g=S.gesch[v];if(arm(v))drop('gesch',v);dlgBed(g.bed);break}
@@ -807,6 +833,7 @@ document.addEventListener('change',ev=>{
   else{o=Object.assign({},c==='gesch'||c==='aufg'?norm(S[c][i]):S[c][i]);if(o[f]===t.value)return;o[f]=t.value;if(c==='bed'&&f==='wunsch'&&t.value){if(o.gmod==='offen')o.gmod='ja';if(ws(o)!=='keiner')o.wstat='genannt'}if(c==='bed'&&f==='wstat'){if(o.gmod==='offen')o.gmod='ja';if(t.value==='gefragt')o.wdat=iso(new Date())}}
   put(c,o);
   if(!$('#dlg').open){render();return}
+  if(c&&t.dataset.f&&t.dataset.f.startsWith('s:')&&$('#dlg .hd span')&&!$('#dlg [data-act=gtake]')&&!$('#dlg .gift')&&!$('#dlg [data-act=delaufg]')){const k=posten().find(x=>x.g.id===i);if(k)dlgGeldP(k.wer);return}
   if(c==='aufg'){if(t.tagName==='SELECT'||t.type==='checkbox'||/^(plan|ist)$/.test(f)||f.startsWith('s:'))dlgAufg(i)}
   else if(c==='bed'&&(f==='gmod'||f==='kanal'||f==='wunsch'||f==='wstat'))dlgBed(i);
   else if(c==='gesch'&&(t.tagName==='SELECT'||t.type==='checkbox'||/^(link|track|plan|ist)$/.test(f)||f.startsWith('s:')))dlgBed(o.bed);
