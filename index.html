@@ -18,6 +18,7 @@ header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;backgr
 header>*{position:relative;z-index:1}header::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:0}
 .tlogo{width:44px;height:44px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:26px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 body[data-theme=xmas] header::before{background-image:radial-gradient(2px 2px at 12px 18px,#fff 99%,transparent),radial-gradient(1.5px 1.5px at 64px 6px,#fff 99%,transparent),radial-gradient(2.5px 2.5px at 96px 40px,#fff 99%,transparent),radial-gradient(1.5px 1.5px at 38px 50px,#fff 99%,transparent);background-size:120px 64px;opacity:.85;animation:abSnow 7s linear infinite}
+body[data-theme=trip] header::before{background-image:repeating-radial-gradient(ellipse 160px 70px at 82% 120%,transparent 0 13px,rgba(255,255,255,.13) 13px 14px),repeating-radial-gradient(ellipse 120px 60px at 8% -30%,transparent 0 11px,rgba(255,255,255,.10) 11px 12px);opacity:1}
 body[data-theme=easter] header::before{background-image:radial-gradient(ellipse 5px 7px at 18px 16px,#f8bbd0 98%,transparent),radial-gradient(ellipse 5px 7px at 62px 44px,#b3e5fc 98%,transparent),radial-gradient(ellipse 5px 7px at 104px 20px,#c5e1a5 98%,transparent),radial-gradient(ellipse 5px 7px at 140px 50px,#ffe082 98%,transparent);background-size:160px 64px;opacity:.9}
 body[data-theme=bday] header::before{background-image:radial-gradient(3px 3px at 14px 14px,#ffd54f 99%,transparent),radial-gradient(3px 3px at 56px 46px,#4fc3f7 99%,transparent),radial-gradient(2.5px 2.5px at 92px 22px,#f48fb1 99%,transparent),radial-gradient(3px 3px at 128px 52px,#aed581 99%,transparent);background-size:150px 64px;opacity:.9}
 @keyframes abSnow{from{background-position:0 0}to{background-position:20px 64px}}
@@ -66,6 +67,7 @@ input[type=checkbox]{width:22px;height:22px;flex:none}
 .r3{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0 2px;cursor:pointer}.r3>span:first-child{min-width:0}.r3>span:last-child{min-width:62px;text-align:right;font-size:14px}
 .rl{padding:0 0 8px;border-bottom:1px solid var(--bd)}.rl:last-child{border-bottom:0}.sub{color:var(--mu);font-size:13px}
 details.card>summary{cursor:pointer;list-style:none}details.card>summary::-webkit-details-marker{display:none}details.card>summary h3{display:inline}
+.cq{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--p);margin:4px 16px 0 0;cursor:pointer}.cq input{width:20px;height:20px;margin:0}
 .ic{border:1px solid var(--bd);background:#fff;color:var(--p);border-radius:14px;padding:2px 9px;font-size:13px;line-height:20px;cursor:pointer;white-space:nowrap}
 .qg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.qg button{min-height:42px;font-size:14px;padding:6px 8px}.qg button.on{background:var(--p);color:#fff;border-color:var(--p)}
 h3{margin:4px 0 8px;font-size:16px;font-weight:500}
@@ -79,12 +81,12 @@ a{color:var(--p)}
   <div class="logo" id="logo" data-act="logo" title="Bild ändern" style="cursor:pointer"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="23" fill="#1a73e8"/><rect x="12" y="21" width="24" height="16" rx="2" fill="#fff"/><rect x="10" y="16" width="28" height="6" rx="2" fill="#fff"/><rect x="22" y="16" width="4" height="21" fill="#1a73e8"/><path d="M24 16c-3-6-9-5-8-1 1 2 5 2 8 1zm0 0c3-6 9-5 8-1-1 2-5 2-8 1z" fill="#fff"/></svg></div>
   <div style="text-align:right"><button class="o" id="sync" data-act="sett" style="font-size:13px;padding:6px 10px">📱 Nur dieses Gerät</button></div>
 </header>
-<nav><button data-tab="cockpit" class="on">Übersicht</button><button data-tab="besorg">Besorgungen</button><button data-tab="aufg">Aufgaben</button><button data-tab="geld">Geld</button><button data-tab="personen">Personen</button><button data-tab="anlaesse">Anlässe</button></nav>
+<nav><button data-tab="cockpit" class="on">Übersicht</button><button data-tab="reise" hidden>🧭 Reise</button><button data-tab="besorg">Besorgungen</button><button data-tab="aufg">Aufgaben</button><button data-tab="geld">Geld</button><button data-tab="belege">Belege</button><button data-tab="personen">Personen</button><button data-tab="anlaesse">Anlässe</button></nav>
 <main id="app"><div class="msg">Lade Daten …</div></main>
 <div id="ver" style="position:fixed;right:6px;bottom:4px;font-size:11px;color:var(--mu);background:rgba(255,255,255,.85);padding:1px 6px;border-radius:8px;z-index:4;pointer-events:none"></div>
 <dialog id="dlg"></dialog><input type="file" id="pic" accept="image/*" hidden>
 <script>
-const S={anlaesse:{},personen:{},bed:{},gesch:{},einst:{},aufg:{}};
+const S={anlaesse:{},personen:{},bed:{},gesch:{},einst:{},aufg:{},laeden:{},belege:{},buch:{},ausg:{}};
 const COLS=Object.keys(S);
 let mailOpen=null,tab='cockpit',cur=null,ready=false,armDel=null;
 try{cur=localStorage.getItem('ab.cur')}catch(e){}
@@ -97,10 +99,10 @@ const KANAL={offen:'? bitte wählen',karte:'Karte',whatsapp:'WhatsApp',email:'E-
 const GSTAT={offen:'offen',geschrieben:'geschrieben',verschickt:'verschickt'};
 const GSHORT={offen:'🎁 ? wählen',ja:'🎁 Geschenk',keins:'🎁 kein Geschenk'},KSHORT={offen:'✉ ? wählen',karte:'✉ Karte',whatsapp:'✉ WhatsApp',email:'✉ E-Mail',anruf:'✉ Anruf',keiner:'✉ kein Gruß'};
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-const THEMES={std:{n:'Standard',p:'#1a73e8',hbg:'#fff',htx:'#202124',ht2:'#5f6368',logo:'',cd:''},xmas:{n:'Weihnachten',p:'#1b5e20',hbg:'#1b5e20',htx:'#f2c14e',ht2:'#e8f5e9',logo:'🎄',cd:'bis Heiligabend'},easter:{n:'Ostern',p:'#558b2f',hbg:'#fff6d5',htx:'#33691e',ht2:'#6d7c3b',logo:'🐣',cd:'bis Ostern'},bday:{n:'Geburtstag',p:'#8e24aa',hbg:'#8e24aa',htx:'#fff',ht2:'#f3e5f5',logo:'🎂',cd:'bis zum Geburtstag'}};
-const DES={auto:'Automatisch (nach Name)',xmas:'Weihnachten',easter:'Ostern',bday:'Geburtstag',std:'Standard'};
+const THEMES={std:{n:'Standard',p:'#1a73e8',hbg:'#fff',htx:'#202124',ht2:'#5f6368',logo:'',cd:''},xmas:{n:'Weihnachten',p:'#1b5e20',hbg:'#1b5e20',htx:'#f2c14e',ht2:'#e8f5e9',logo:'🎄',cd:'bis Heiligabend'},easter:{n:'Ostern',p:'#558b2f',hbg:'#fff6d5',htx:'#33691e',ht2:'#6d7c3b',logo:'🐣',cd:'bis Ostern'},bday:{n:'Geburtstag',p:'#8e24aa',hbg:'#8e24aa',htx:'#fff',ht2:'#f3e5f5',logo:'🎂',cd:'bis zum Geburtstag'},trip:{n:'Reise',p:'#1f3c88',hbg:'#0d1b3e',htx:'#fff',ht2:'#c5cae9',logo:'🧭',cd:'bis zur Abreise'}};
+const DES={auto:'Automatisch (nach Name)',xmas:'Weihnachten',easter:'Ostern',bday:'Geburtstag',trip:'Reise',std:'Standard'};
 let DEFLOGO='';
-function themeOf(A){if(!A||LS.get('ab.theme')==='off')return 'std';if(A.design&&A.design!=='auto'&&THEMES[A.design])return A.design;const n=(A.name||'').toLowerCase();return /weihnacht|advent|nikolaus|christ|xmas/.test(n)?'xmas':/oster/.test(n)?'easter':/geburt|geb\.|bday|birthday|jubil/.test(n)?'bday':'std'}
+function themeOf(A){if(!A||LS.get('ab.theme')==='off')return 'std';if(A.design&&A.design!=='auto'&&THEMES[A.design])return A.design;const n=(A.name||'').toLowerCase();return /weihnacht|advent|nikolaus|christ|xmas/.test(n)?'xmas':/oster/.test(n)?'easter':/geburt|geb\.|bday|birthday|jubil/.test(n)?'bday':/urlaub|reise|trip|städtetrip|staedtetrip|\bski|wander|wochenende|kurztrip|ferien/.test(n)?'trip':'std'}
 function applyTheme(){const k=themeOf(S.anlaesse[cur]),T=THEMES[k],r=document.documentElement.style;r.setProperty('--p',T.p);r.setProperty('--hbg',T.hbg);r.setProperty('--htx',T.htx);r.setProperty('--ht2',T.ht2);document.body.dataset.theme=k;const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=k==='easter'?'#fff6d5':T.p;
   const L=(S.einst.logo||{}).img,lg=$('#logo');if(!lg)return;if(!DEFLOGO)DEFLOGO=lg.innerHTML;if(L&&/^data:image\//.test(L))return;const want=T.logo?'<div class="tlogo">'+T.logo+'</div>':DEFLOGO;if(lg.innerHTML!==want)lg.innerHTML=want}
 let showAll=false,pfilt='alle';try{pfilt=localStorage.getItem('ab.pf')||'alle'}catch(e){}
@@ -139,7 +141,8 @@ const STANDALONE=!!((window.matchMedia&&matchMedia('(display-mode: standalone)')
 const REDIR=()=>location.origin+location.pathname.replace(/[^/]*$/,'');
 const SCOPE='https://www.googleapis.com/auth/drive.appdata',GSCOPE='https://www.googleapis.com/auth/gmail.readonly';
 const hasGmail=()=>(LS.get('ab.scope')||'').includes('gmail.readonly');
-const curScope=()=>hasGmail()?SCOPE+' '+GSCOPE:SCOPE;
+const FSCOPE='https://www.googleapis.com/auth/drive.file',hasFile=()=>(LS.get('ab.scope')||'').includes('drive.file');
+const curScope=()=>[SCOPE,hasGmail()?GSCOPE:'',hasFile()?FSCOPE:''].filter(Boolean).join(' ');
 function setTok(t,exp,sc){tok=t;tokExp=Date.now()+(Number(exp||3600)-120)*1000;LS.set('ab.tok',JSON.stringify({tok,exp:tokExp}));LS.set('ab.linked','1');if(sc)LS.set('ab.scope',sc)}
 function redirectLogin(silent,scope,want){
   LS.set('ab.want',want||'drive');
@@ -152,7 +155,7 @@ function tokenFromHash(){
   if(!/access_token=|error=/.test(location.hash))return;
   authRet=true;
   const h=new URLSearchParams(location.hash.slice(1));
-  if(h.get('access_token')){setTok(h.get('access_token'),h.get('expires_in'),h.get('scope'));let w=LS.get('ab.want')||'drive';LS.del('ab.want');if(w==='drive'){mode='drive';LS.set('ab.mode','drive')}else if(w.startsWith('gmail:'))resumeGmail=w.slice(6)}
+  if(h.get('access_token')){setTok(h.get('access_token'),h.get('expires_in'),h.get('scope'));let w=LS.get('ab.want')||'drive';LS.del('ab.want');if(w==='drive'){mode='drive';LS.set('ab.mode','drive')}else if(w.startsWith('gmail:'))resumeGmail=w.slice(6);else if(w==='vis'&&(h.get('scope')||'').includes('drive.file'))LS.set('ab.vis','1')}
   else if(h.get('error')&&h.get('error')!=='interaction_required'&&h.get('error')!=='login_required')authMsg='Google-Anmeldung abgebrochen ('+h.get('error')+').';
   try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
 }
@@ -261,7 +264,7 @@ async function sync(){
       else{const fd=new FormData();fd.append('metadata',new Blob([JSON.stringify({name:'alle-bedacht.json',parents:['appDataFolder']})],{type:'application/json'}));fd.append('file',new Blob([out],{type:'application/json'}));
         const j=await (await gf('/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',body:fd})).json();fileId=j.id;LS.set('ab.file',fileId)}
     }
-    lastSync=Date.now();setSync('ok');if(!$('#dlg').open)render();
+    lastSync=Date.now();setSync('ok');Object.values(S.belege).filter(b=>!b.drive).forEach(b=>upBeleg(b.id).catch(()=>{}));if(!$('#dlg').open)render();
   }catch(e){if(e.message==='404'){fileId=null;LS.del('ab.file')}setSync(tokOk()?'err':'login')}
   finally{syncing=false;if(again){again=false;setTimeout(sync,500)}}
 }
@@ -272,7 +275,7 @@ function shareIn(){
   openDlg('Mail zuordnen',`<div class="mu" style="margin-bottom:8px">Zu welchem Geschenk gehört diese Mail?</div>${gs.map(g=>`<div class="row" data-act="pickmail" data-v="${esc(g.id)}"><div class="grow"><div>${esc(gInfo(g))}</div><div class="mu">${esc(((S.anlaesse[anl(g)]||{}).name||'')+' · '+STAT[g.status])}</div></div></div>`).join('')||'<div class="mu">Noch kein Geschenk angelegt, das Sie besorgen. Bitte zuerst eins anlegen.</div>'}
   <div class="f" style="justify-content:flex-end;margin-top:10px"><button class="o" data-act="close">Abbrechen</button></div>`);
 }
-const VER='3.0';
+const VER='4.0';
 document.addEventListener('submit',ev=>{if(ev.target.id!=='qaf')return;ev.preventDefault();const n=($('#qat')||{}).value.trim();if(!n)return;
   put('aufg',{id:uid(),anlass:cur,titel:n,wer:'ich',frist:'',status:'offen',notiz:'',plan:'',ist:'',teil:'prozent',besorger:'ich',schenker:[{p:'ich',w:'100',bez:false}]});render();setTimeout(()=>{const q=$('#qat');q&&q.focus()},30)});
 document.addEventListener('submit',ev=>{if(ev.target.id!=='qpf')return;ev.preventDefault();const n=($('#qp')||{}).value.trim();if(!n)return;
@@ -298,9 +301,174 @@ function dlgSett(msg){
   <div class="f">${tokOk()?'<button class="o" data-act="syncnow">Jetzt synchronisieren</button><button class="d" data-act="glogout">Abmelden</button>':'<button class="b" data-act="glogin">Mit Google anmelden</button>'}</div>`:''}
   ${msg||authMsg?`<div style="color:var(--rot)">${esc(msg||authMsg)}</div>`:''}
   <div class="mu" style="margin-top:12px">Bei Google Drive liegen die Daten in einer versteckten App-Datei in Ihrem eigenen Drive. Nur Sie und diese App haben Zugriff. Bei „Nur dieses Gerät“ verlassen die Daten das Gerät nie.<br><br><b style="font-weight:500">Falls Google „Zugriff blockiert“ meldet:</b> Der App-Betreiber muss (1) Ihre Gmail-Adresse als Testnutzer eintragen und (2) diese Weiterleitungsadresse bei Google hinterlegen: <span style="user-select:all;-webkit-user-select:all;word-break:break-all">${esc(REDIR())}</span><br><br>Gmail-Zugriff: ${hasGmail()?'erlaubt – Mails werden nur auf diesem Gerät gelesen, nichts wird weitergegeben':'nicht erteilt (wird beim ersten „In Gmail suchen“ angefragt)'}.</div>
+  <h3 style="margin-top:12px">Belege</h3><div class="f"><label style="flex-direction:row;gap:6px;font-size:15px;color:var(--tx)"><input type="checkbox" id="vis"${LS.get('ab.vis')==='1'&&hasFile()?' checked':''}>Belege sichtbar in Google Drive ablegen (Ordner „Alle bedacht / Belege“, frei verschiebbar)</label></div>
+  ${FSA?'<div class="f"><button class="o sm" data-act="dirpick">Belege-Ordner auf diesem PC wählen</button><span class="mu">neue Belege werden dort zusätzlich gespeichert</span></div>':''}
   <h3 style="margin-top:12px">Darstellung</h3><div class="f"><label style="flex-direction:row;gap:6px;font-size:15px;color:var(--tx)"><input type="checkbox" id="thm"${LS.get('ab.theme')==='off'?'':' checked'}>Anlass-Designs (Weihnachten, Ostern, Geburtstag)</label></div>
-  <div class="f" style="justify-content:space-between;margin-top:14px"><span class="mu">Version 3.0 · 15.12.2026</span><button class="b" data-act="close">Fertig</button></div>`);
+  <div class="f" style="justify-content:space-between;margin-top:14px"><span class="mu">Version 4.0 · 15.12.2026</span><button class="b" data-act="close">Fertig</button></div>`);
 }
+/* ---------- Belege ---------- */
+function toast(m){let e=document.getElementById('toast');if(!e){e=document.createElement('div');e.id='toast';e.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#323232;color:#fff;padding:10px 16px;border-radius:8px;z-index:99;font-size:14px;max-width:90vw;text-align:center';document.body.appendChild(e)}e.textContent=m;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',3500)}
+const IDB={p:null,open(){return this.p||(this.p=new Promise((res,rej)=>{if(!window.indexedDB){rej(new Error('noidb'));return}const r=indexedDB.open('alle-bedacht',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
+  async tx(m,fn){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction('files',m),q=fn(t.objectStore('files'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})},
+  put(k,v){return this.tx('readwrite',x=>x.put(v,k))},get(k){return this.tx('readonly',x=>x.get(k))},del(k){return this.tx('readwrite',x=>x.delete(k))}};
+const belOf=(c,i)=>Object.values(S.belege).filter(b=>b.c===c&&b.i===i);
+const belItem=b=>(S[b.c]||{})[b.i];
+const belAnl=b=>{const o=belItem(b);return !o?null:b.c==='gesch'?anl(o):o.anlass};
+function belName(b){const o=belItem(b)||{},sh=o.laden&&S.laeden[o.laden]?S.laeden[o.laden].name:'',amt=cost(o);
+  return ((b.date||iso(new Date()))+'_'+[sh,o.titel||'Beleg'].filter(Boolean).join('_')+(amt?'_'+amt.toFixed(2).replace('.',','):'')).replace(/[^\wäöüÄÖÜß,.\- ]+/g,'').replace(/\s+/g,'-').slice(0,90)+(b.typ==='pdf'?'.pdf':'.jpg')}
+function belegBlock(c,i){const l=belOf(c,i);
+  return `<div class="f" style="align-items:center"><span class="mu">🧾 Belege${l.length?':':': keine'}</span>${l.map(b=>`<button class="lk" data-act="bview" data-v="${esc(b.id)}">${b.typ==='pdf'?'📄':'🧾'} ${esc(b.date?fd(b.date):'Beleg')}</button>`).join('')}
+  <label class="lk" style="cursor:pointer">📷 Foto<input type="file" accept="image/*" capture="environment" data-bel="${c}|${esc(i)}" hidden></label><label class="lk" style="cursor:pointer">📎 Datei/PDF<input type="file" accept="image/*,application/pdf" data-bel="${c}|${esc(i)}" hidden></label></div>`}
+async function shrink(file){const url=URL.createObjectURL(file);try{const im=await new Promise((res,rej)=>{const x=new Image();x.onload=()=>res(x);x.onerror=rej;x.src=url});const sc=Math.min(1,1600/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*sc);cv.height=Math.round(im.height*sc);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);return await new Promise(r=>cv.toBlob(r,'image/jpeg',0.72))}finally{URL.revokeObjectURL(url)}}
+async function addBeleg(c,i,file){const isPdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name||'');
+  if(!isPdf&&!/^image\//.test(file.type)){toast('Bitte ein Foto oder eine PDF-Datei wählen.');return null}
+  if(isPdf&&file.size>5*1024*1024){toast('Die PDF ist größer als 5 MB.');return null}
+  let blob;try{blob=isPdf?file:await shrink(file)}catch(e){blob=file}
+  const b={id:uid(),c,i,typ:isPdf?'pdf':'img',date:iso(new Date()),size:blob.size};
+  try{await IDB.put(b.id,blob)}catch(e){toast('Beleg konnte auf diesem Gerät nicht gespeichert werden.');return null}
+  put('belege',b);upBeleg(b.id).catch(()=>{});saveToDir(b,blob,false).catch(()=>{});return b}
+async function getBlob(b){let x=null;try{x=await IDB.get(b.id)}catch(e){}if(x)return x;if(b.drive&&tokOk()){x=await (await gf('/drive/v3/files/'+b.drive+'?alt=media')).blob();try{await IDB.put(b.id,x)}catch(e){}}return x}
+function delBeleg(id){const b=S.belege[id];if(!b)return;IDB.del(id).catch(()=>{});if(b.drive&&tokOk())gf('/drive/v3/files/'+b.drive,{method:'DELETE'}).catch(()=>{});drop('belege',id)}
+async function dFolder(name,parent){const k='ab.df.'+(parent||'top')+'.'+name;let id=LS.get(k);if(id)return id;
+  const q="name='"+name.replace(/\\/g,'').replace(/'/g,"\\'")+"' and mimeType='application/vnd.google-apps.folder' and trashed=false"+(parent?" and '"+parent+"' in parents":'');
+  const j=await (await gf('/drive/v3/files?fields=files(id)&q='+encodeURIComponent(q))).json();id=j.files&&j.files[0]&&j.files[0].id;
+  if(!id)id=(await (await gf('/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder',parents:[parent||'root']})})).json()).id;
+  if(id)LS.set(k,id);return id}
+async function upBeleg(id){const b=S.belege[id];if(!b||b.drive||!tokOk())return;const vis=hasFile()&&LS.get('ab.vis')==='1';if(!vis&&mode!=='drive')return;
+  let blob=null;try{blob=await IDB.get(id)}catch(e){}if(!blob)return;let parents=['appDataFolder'];
+  if(vis){const A=S.anlaesse[belAnl(b)]||{},f1=await dFolder('Alle bedacht'),f2=await dFolder('Belege',f1),f3=await dFolder((A.name||'Ohne Anlass').replace(/[\\/]/g,'-'),f2);parents=[f3]}
+  const fd=new FormData();fd.append('metadata',new Blob([JSON.stringify({name:belName(b),parents})],{type:'application/json'}));fd.append('file',blob);
+  const r=await (await gf('/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',body:fd})).json();if(r.id&&S.belege[id])put('belege',Object.assign({},S.belege[id],{drive:r.id,vis}))}
+const FSA=!!window.showDirectoryPicker;
+async function saveToDir(b,blob,ask){let h=null;try{h=await IDB.get('__dir')}catch(e){}if(!h||!h.queryPermission)return false;let p=await h.queryPermission({mode:'readwrite'});if(p!=='granted'&&ask)p=await h.requestPermission({mode:'readwrite'});if(p!=='granted')return false;
+  const A=S.anlaesse[belAnl(b)]||{},sub=await h.getDirectoryHandle((A.name||'Ohne Anlass').replace(/[\\/:*?"<>|]/g,'-'),{create:true}),fh=await sub.getFileHandle(belName(b),{create:true}),w=await fh.createWritable();await w.write(blob);await w.close();return true}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+async function shareOrDl(blob,name,type){const f=new File([blob],name,{type});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:name});return}catch(e){if(e.name==='AbortError')return}}dl(f,name)}
+async function saveBeleg(id){const b=S.belege[id],x=b&&await getBlob(b);if(!x){toast('Beleg ist auf diesem Gerät nicht vorhanden.');return}await shareOrDl(x,belName(b),x.type||(b.typ==='pdf'?'application/pdf':'image/jpeg'))}
+let zipP=null;const loadZip=()=>zipP||(zipP=new Promise((res,rej)=>{const e=document.createElement('script');e.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';e.onload=()=>res(window.JSZip);e.onerror=()=>{zipP=null;rej(new Error('zip'))};document.head.appendChild(e)}));
+async function zipAll(){const l=Object.values(S.belege).filter(b=>belAnl(b)===cur);if(!l.length){toast('Für diesen Anlass gibt es noch keine Belege.');return}toast('ZIP wird erstellt …');
+  try{const Z=await loadZip(),z=new Z();for(const b of l){const x=await getBlob(b).catch(()=>null);if(x)z.file(belName(b),x)}const out=await z.generateAsync({type:'blob'});
+  await shareOrDl(out,'Belege_'+((S.anlaesse[cur]||{}).name||'Anlass').replace(/[^\wäöüÄÖÜß\- ]+/g,'').replace(/\s+/g,'-')+'.zip','application/zip')}catch(e){toast('ZIP nicht möglich – Internetverbindung nötig.')}}
+let tessP=null;const loadTess=()=>tessP||(tessP=new Promise((res,rej)=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';e.onload=()=>res(window.Tesseract);e.onerror=()=>{tessP=null;rej(new Error('ocr'))};document.head.appendChild(e)}));
+function amtFromText(t){t=String(t).replace(/\b\d{1,2}\.\s?\d{1,2}\.\s?(?:\d{4}|\d{2})\b/g,' ');const num=x=>(x.match(/\d{1,4}(?:[.\s]\d{3})*[,.]\d{2}(?!\d)/g)||[]).map(v=>Number(v.replace(/[.\s](?=\d{3}(?:[,.]|$))/g,'').replace(',','.')));
+  const L=String(t).split(/\n/);let best=[];L.forEach(l=>{if(/(summe|gesamt|total|zu zahlen|zahlbetrag|endbetrag|betrag|bar|ec-?karte|kartenzahlung|girocard)/i.test(l)&&!/(mwst|ust|netto|steuer|rückgeld|zurück|gegeben)/i.test(l))best=best.concat(num(l))});
+  const v=(best.length?best:L.flatMap(num)).filter(x=>x>0&&x<10000);return v.length?Math.max(...v):null}
+async function ocr(id){const box=$('#ocrbox');if(box)box.innerHTML='<span class="mu">Texterkennung läuft … (beim ersten Mal werden einige MB geladen)</span>';
+  try{const T=await loadTess(),b=S.belege[id],blob=await getBlob(b),r=await T.recognize(blob,'deu'),v=amtFromText(r.data.text||''),bx=$('#ocrbox');if(!bx)return;
+    bx.innerHTML=v?`Erkannt: <b>${eur(v)}</b> <button class="lk" data-act="ocrok" data-v="${esc(id)}" data-x="${v}">Als Betrag übernehmen</button>`:'<span class="mu">Kein Betrag erkannt – bitte von Hand eintragen.</span>'}
+  catch(e){const bx=$('#ocrbox');if(bx)bx.innerHTML='<span class="mu">Texterkennung nicht verfügbar (Internetverbindung nötig).</span>'}}
+async function dlgBeleg(id){const b=S.belege[id];if(!b)return;const o=belItem(b)||{},ti=(b.typ==='pdf'?'📄 ':'🧾 ')+(o.titel||'Beleg');openDlg(ti,'<div class="mu">Lade …</div>');
+  let x=null;try{x=await getBlob(b)}catch(e){}const url=x?URL.createObjectURL(x):'';
+  openDlg(ti,`${!x?'<div class="mu">Der Beleg ist auf diesem Gerät nicht vorhanden'+(b.drive?' – bitte über die Einstellungen bei Google anmelden.':'.')+'</div>':b.typ==='pdf'?`<a href="${url}" target="_blank" rel="noopener" class="lk" style="font-size:16px">📄 PDF öffnen</a>`:`<img src="${url}" alt="Beleg" style="max-width:100%;max-height:55vh;display:block;margin:0 auto;border-radius:6px">`}
+  <div class="mu" style="margin-top:6px;word-break:break-all">${esc(belName(b))}</div>
+  ${x&&b.typ==='img'?`<div id="ocrbox" style="margin-top:8px"><button class="lk" data-act="ocr" data-v="${esc(id)}">🔎 Betrag aus Foto lesen</button></div>`:''}
+  <div class="f" style="justify-content:space-between;margin-top:12px">${x?`<button class="o" data-act="bsave" data-v="${esc(id)}">Sichern …</button>`:''}<button class="d sm" data-act="bdel" data-v="${esc(id)}">${armDel===id?'Wirklich löschen?':'Löschen'}</button><button class="b" data-act="close">Fertig</button></div>`)}
+let bfilt='alle';
+function vBelege(){if(!cur)return vCockpit();
+  const l=Object.values(S.belege).filter(b=>belItem(b)&&belAnl(b)===cur).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const fl=bfilt==='ich'?l.filter(b=>payerOf(b)==='ich'):l,seen={};let sum=0;fl.forEach(b=>{if(!seen[b.c+b.i]){seen[b.c+b.i]=1;sum+=cost(belItem(b))}});
+  const ohne=[...Object.values(S.gesch).filter(g=>anl(g)===cur&&cost(g)&&byMe(g)&&g.status!=='idee').map(o=>({c:'gesch',o})),...aufgOf(cur).filter(x=>cost(x)&&x.status==='erledigt').map(o=>({c:'aufg',o}))].filter(x=>!belOf(x.c,x.o.id).length);
+  const up=(c,id)=>[`<label class="lk" style="cursor:pointer">📷 Foto<input type="file" accept="image/*" capture="environment" data-bel="${c}|${esc(id)}" hidden></label>`,`<label class="lk" style="cursor:pointer">📎 Datei/PDF<input type="file" accept="image/*,application/pdf" data-bel="${c}|${esc(id)}" hidden></label>`];
+  return `<div class="card"><div class="f" style="justify-content:space-between">${anlassSelect()}<b style="font-weight:500">Summe ${eur(sum)}</b></div>
+  <div class="f" style="margin-top:6px"><button class="fc${bfilt!=='ich'?' on':''}" data-act="bf" data-x="alle">Alle ${l.length}</button><button class="fc${bfilt==='ich'?' on':''}" data-act="bf" data-x="ich">Von mir bezahlt</button></div>
+  <div class="f" style="margin-top:4px"><button class="lk" data-act="bzip">⬇ Alle sichern (ZIP)</button>${FSA?'<button class="lk" data-act="dirall">💾 In Belege-Ordner schreiben</button>':''}</div></div>
+  ${sec('Belege',fl.length,fl.map(b=>{const o=belItem(b);return r3('bview',b.id,(b.typ==='pdf'?'📄 ':'🧾 ')+(o.titel||'Beleg'),(b.date?fd(b.date):'')+' · bezahlt von '+esc(pn(payerOf(b))),'',cost(o))+lks([])}).join(''),'Noch keine Belege für diesen Anlass.')}
+  ${ohne.length?sec('Ohne Beleg',ohne.length,ohne.map(x=>r3(x.c==='gesch'?'gq':'aufg',x.o.id,x.o.titel||'Eintrag',x.c==='gesch'?'Geschenk':'Aufgabe','',cost(x.o))+lks(up(x.c,x.o.id))).join(''),''):''}`}
+
+/* ---------- Reise ---------- */
+const BT={unterkunft:['🏨','Unterkunft'],anreise:['🚆','Anreise'],mietwagen:['🚗','Mietwagen'],restaurant:['🍽','Restaurant'],aktivitaet:['🎟','Aktivität / Tickets']};
+const KAT={'':'– ohne –',essen:'Essen & Trinken',eintritt:'Eintritt',fahrt:'Fahrt / Tanken',einkauf:'Einkauf',sonst:'Sonstiges'};
+const teiln=a=>['ich'].concat(bedOf(a).map(b=>b.person));
+const payerOf=b=>{const o=belItem(b)||{};return b.c==='buch'?(o.zahlt||'ich'):b.c==='ausg'?(o.von||'ich'):norm(o).besorger};
+const buchOf=a=>Object.values(S.buch).filter(x=>x.anlass===a);
+const ausgOf=a=>Object.values(S.ausg).filter(x=>x.anlass===a);
+const tOpts=(l,v)=>l.map(p=>`<option value="${esc(p)}"${p===v?' selected':''}>${esc(pn(p))}</option>`).join('');
+function teilAnt(o){const amt=cost(o),T=teiln(o.anlass),r={};if(!amt)return r;
+  if(o.teil==='fest'){let rest=amt;const f=o.fest||{},open=[];T.forEach(p=>{const v=Number(f[p]);if(f[p]!==undefined&&f[p]!==''&&!isNaN(v)){r[p]=v;rest-=v}else open.push(p)});if(open.length&&Math.abs(rest)>0.004)open.forEach(p=>r[p]=rest/open.length);return r}
+  const m=o.teil==='best'?T.filter(p=>(o.mit||T).includes(p)):T;if(!m.length)return r;m.forEach(p=>r[p]=amt/m.length);return r}
+function kasse(a){const bal={};teiln(a).forEach(p=>bal[p]=0);
+  const items=buchOf(a).filter(x=>x.status==='bezahlt').map(x=>({o:x,p:x.zahlt||'ich'})).concat(ausgOf(a).map(x=>({o:x,p:x.von||'ich'})));
+  let tot=0;items.forEach(({o,p})=>{const amt=cost(o);if(!amt)return;tot+=amt;bal[p]=(bal[p]||0)+amt;Object.entries(teilAnt(o)).forEach(([q,v])=>bal[q]=(bal[q]||0)-v)});
+  const d=Object.entries(bal).filter(e=>e[1]<-0.004).map(e=>[e[0],-e[1]]).sort((x,y)=>y[1]-x[1]),c=Object.entries(bal).filter(e=>e[1]>0.004).sort((x,y)=>y[1]-x[1]),tr=[];
+  let i=0,j=0;while(i<d.length&&j<c.length){const m=Math.min(d[i][1],c[j][1]);if(m>0.004)tr.push({von:d[i][0],an:c[j][0],amt:Math.round(m*100)/100});d[i][1]-=m;c[j][1]-=m;if(d[i][1]<0.005)i++;if(c[j][1]<0.005)j++}
+  const A=S.anlaesse[a]||{},erl=A.erl||{};tr.forEach(t=>{t.key=t.von+'>'+t.an+'|'+t.amt.toFixed(2);t.ok=!!erl[t.key]});
+  const offen=buchOf(a).filter(x=>x.status!=='bezahlt'&&cost(x)).reduce((s,x)=>s+cost(x),0);return{bal,tr,tot,offen}}
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function tripDays(A){if(!A.datum)return [];const r=[],d=new Date(A.datum+'T12:00'),e=new Date((A.bis||A.datum)+'T12:00');for(let k=0;k<21&&d<=e;k++){r.push(ymd(d));d.setDate(d.getDate()+1)}return r}
+function searchLinks(A){const z=A.ziel||A.name,ci=A.datum||'',co=A.bis||'',n=teiln(A.id).length;
+  const bk='https://www.booking.com/searchresults.de.html?ss='+encodeURIComponent(z)+(ci?'&checkin='+ci:'')+(co?'&checkout='+co:'')+'&group_adults='+n;
+  const ab='https://www.airbnb.de/s/'+encodeURIComponent(z)+'/homes?adults='+n+(ci?'&checkin='+ci:'')+(co?'&checkout='+co:'');
+  return [`<a class="lk" href="${esc(bk)}" target="_blank" rel="noopener">🔎 Booking.com</a>`,`<a class="lk" href="${esc(ab)}" target="_blank" rel="noopener">🔎 Airbnb</a>`]}
+function buchSub(x){const p=[];if(x.von)p.push(fd(x.von)+(x.bis&&x.bis!==x.von?' – '+fd(x.bis):'')+(x.zeit?' · '+x.zeit:''));if(x.nr)p.push('Nr. '+x.nr);
+  if(x.storno&&x.status!=='bezahlt'){const d=daysTo(x.storno);p.push((d!==null&&d<=3?'⚠ ':'')+'kostenlos stornierbar bis '+fd(x.storno))}
+  p.push((x.wer&&x.wer!=='ich'?pn(x.wer)+' bucht':'ich buche')+((x.zahlt||'ich')!==(x.wer||'ich')?' · '+((x.zahlt||'ich')==='ich'?'ich zahle':pn(x.zahlt)+' zahlt'):''));return esc(p.join(' · '))}
+const bLinks=x=>[x.status==='offen'||!x.status?cq('Reserviert?','buch|'+x.id+'|status|reserviert'):x.status==='reserviert'?cq('Bezahlt?','buch|'+x.id+'|status|bezahlt'):'',x.adr?`<a class="lk" href="${esc(routeUrl((x.titel?x.titel+', ':'')+x.adr))}" target="_blank" rel="noopener">🧭 Route</a>`:'',safeUrl(x.link)?`<a class="lk" href="${esc(safeUrl(x.link))}" target="_blank" rel="noopener">Buchung öffnen</a>`:''];
+function vReise(){const A=S.anlaesse[cur];if(!A)return vCockpit();const dt=daysTo(A.datum),T=teiln(cur),bs=buchOf(cur).sort((x,y)=>(x.von||'9').localeCompare(y.von||'9')||(x.zeit||'').localeCompare(y.zeit||''));
+  const zu=bs.filter(x=>!x.status||x.status==='offen'),res=bs.filter(x=>x.status==='reserviert'),bez=bs.filter(x=>x.status==='bezahlt');
+  const row=x=>r3('buch',x.id,(BT[x.typ]||BT.aktivitaet)[0]+' '+(x.titel||(BT[x.typ]||BT.aktivitaet)[1]),buchSub(x),'',cost(x))+lks(bLinks(x));
+  const fehlt=['unterkunft','anreise'].filter(k=>!bs.some(x=>x.typ===k));
+  const days=tripDays(A),plan=days.map(d=>{const l=[];bs.forEach(x=>{const ic=(BT[x.typ]||BT.aktivitaet)[0],n=x.titel||(BT[x.typ]||BT.aktivitaet)[1];
+      if(x.von===d)l.push([x.zeit||(x.typ==='unterkunft'?'15:00':'')||'',ic+' '+(x.typ==='unterkunft'?'Check-in ':x.typ==='mietwagen'?'Abholung ':'')+n]);
+      if(x.bis===d&&x.bis!==x.von&&(x.typ==='unterkunft'||x.typ==='mietwagen'))l.push([x.typ==='unterkunft'?'10:00':'',ic+' '+(x.typ==='unterkunft'?'Check-out ':'Rückgabe ')+n])});
+      l.sort((a,b)=>(a[0]||'99').localeCompare(b[0]||'99'));return `<div style="margin:8px 0 2px"><b style="font-weight:500">${new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'})}</b></div>${l.length?l.map(e=>`<div class="sub" style="padding-left:8px">${e[0]?esc(e[0])+' · ':''}${esc(e[1])}</div>`).join(''):'<div class="sub" style="padding-left:8px">frei</div>'}`}).join('');
+  const K=kasse(cur),as=ausgOf(cur).sort((x,y)=>(y.datum||'').localeCompare(x.datum||''));
+  return `<div class="card"><div class="f">${anlassSelect()}${dt!==null?`<span class="mu">${dt>=0?'🧭 noch '+dt+(dt===1?' Tag':' Tage')+' bis zur Abreise':'unterwegs / vorbei'}</span>`:''}</div>
+  <div class="f" style="margin-top:6px"><span>${esc(A.ziel||'Ziel?')}${A.datum?' · '+fd(A.datum)+(A.bis?' – '+fd(A.bis):''):''}</span><button class="lk" data-act="ared" data-v="${esc(cur)}">Reisedaten ändern</button></div>
+  <div class="mu">Mitreisende: ${esc(T.map(pn).join(', '))} <button class="lk" data-act="tab" data-v="personen">ändern</button></div>
+  <div class="f" style="margin-top:4px">${searchLinks(A).join('')}<button class="lk" data-act="tshare">Stand teilen</button></div></div>
+  <div class="card"><div class="f" style="justify-content:space-between"><h3 style="margin:0">Buchungen</h3></div><div class="f" style="margin-top:6px">${Object.entries(BT).map(([k,v])=>`<button class="fc" data-act="bnew" data-x="${k}">+ ${v[0]} ${v[1].split(' ')[0]}</button>`).join('')}</div>
+  ${fehlt.length?`<div class="mu" style="margin-top:6px">Noch keine ${fehlt.map(k=>BT[k][1]).join(' und keine ')}.</div>`:''}</div>
+  ${zu.length?sec('Zu buchen',zu.length,zu.map(row).join(''),''):''}
+  ${res.length?sec('Reserviert – noch zu bezahlen',res.length,res.map(row).join(''),''):''}
+  ${done(bez.length,bez.map(row).join(''))}
+  ${days.length?`<details class="card"${dt!==null&&dt<=3?' open':''}><summary><h3>📅 Tagesplan (${days.length} Tage)</h3> <span class="mu">anzeigen</span></summary>${plan}</details>`:''}
+  <div class="card"><div class="f" style="justify-content:space-between"><h3 style="margin:0">Ausgaben unterwegs (${as.length})</h3><button class="b sm" data-act="anew">+ Ausgabe</button></div>
+  ${as.map(x=>r3('ausg',x.id,x.titel||'Ausgabe',esc((x.datum?fd(x.datum)+' · ':'')+((x.von||'ich')==='ich'?'ich habe bezahlt':pn(x.von)+' hat bezahlt')+(x.kat?' · '+KAT[x.kat]:'')+(x.teil==='best'?' · geteilt mit '+(x.mit||[]).length:x.teil==='fest'?' · feste Beträge':'')),'',cost(x))+lks([belOf('ausg',x.id).length?'<span class="mu">🧾 Beleg</span>':''])).join('')||'<div class="mu">Restaurant, Museum, Tanken … einfach mit „+ Ausgabe“ eintragen.</div>'}</div>
+  <div class="card"><h3>💰 Reisekasse</h3><div class="mu">Gesamt ${eur(K.tot)}${K.offen?' · dazu '+eur(K.offen)+' gebucht, aber noch nicht bezahlt':''}</div>
+  ${Object.entries(K.bal).map(([p,v])=>`<div class="f" style="justify-content:space-between;margin:2px 0"><span>${esc(pn(p))}</span><span class="${v<-0.004?'':'mu'}">${Math.abs(v)<0.005?'ausgeglichen':v>0?'bekommt '+eur(v):'zahlt '+eur(-v)}</span></div>`).join('')}
+  ${K.tr.length?`<h3 style="margin-top:10px">Endabrechnung</h3>${K.tr.map(t=>`<div class="f" style="justify-content:space-between;margin:4px 0"><span>${esc(pn(t.von))} → ${esc(pn(t.an))}: <b style="font-weight:500">${eur(t.amt)}</b></span><label class="cq"><input type="checkbox" data-kq="${esc(t.key)}"${t.ok?' checked':''}>Bezahlt?</label></div>`).join('')}<div class="f"><button class="o sm" data-act="kshare">In WhatsApp teilen</button></div>`:K.tot?'<div class="mu" style="margin-top:6px">✓ Alles ausgeglichen.</div>':''}</div>`}
+function teilHtml(c,o){const T=teiln(o.anlass),at=f=>`data-c="${c}" data-i="${esc(o.id)}" data-f="${f}"`;
+  return `<div class="f"><label>Aufteilen<select ${at('teil')}>${opts({alle:'gleich auf alle',best:'auf bestimmte',fest:'feste Beträge'},o.teil||'alle')}</select></label></div>
+  ${o.teil==='best'?`<div class="f">${T.map(p=>`<label class="cq"><input type="checkbox" ${at('mit:'+p)}${(o.mit||T).includes(p)?' checked':''}>${esc(pn(p))}</label>`).join('')}</div>`:''}
+  ${o.teil==='fest'?`<div class="f">${T.map(p=>`<label style="width:110px">${esc(pn(p))} €<input type="number" inputmode="decimal" step="0.01" value="${esc((o.fest||{})[p]??'')}" ${at('fest:'+p)}></label>`).join('')}</div><div class="mu">Leere Felder teilen sich den Rest.</div>`:''}
+  ${cost(o)?`<div class="mu">Anteile: ${esc(Object.entries(teilAnt(o)).map(([p,v])=>pn(p)+' '+eur(v)).join(' · '))}</div>`:''}`}
+function dlgBuch(id){const x=S.buch[id];if(!x)return;const T=teiln(x.anlass),at=f=>`data-c="buch" data-i="${esc(id)}" data-f="${f}"`,ty=BT[x.typ]||BT.aktivitaet,span=x.typ==='unterkunft'||x.typ==='mietwagen';
+  openDlg(ty[0]+' '+(x.titel||ty[1]),`<div class="f"><label style="flex:1">${x.typ==='anreise'?'Was? (z. B. ICE Stuttgart–Wien)':'Name'}<input value="${esc(x.titel||'')}" ${at('titel')}></label><label>Art<select ${at('typ')}>${opts(Object.fromEntries(Object.entries(BT).map(([k,v])=>[k,v[1]])),x.typ)}</select></label></div>
+  <div class="f"><label>${span?(x.typ==='unterkunft'?'Anreise':'Abholung'):'Datum'}<input type="date" value="${esc(x.von||'')}" ${at('von')}></label>${span?`<label>${x.typ==='unterkunft'?'Abreise':'Rückgabe'}<input type="date" value="${esc(x.bis||'')}" ${at('bis')}></label>`:''}<label style="width:100px">Uhrzeit<input type="time" value="${esc(x.zeit||'')}" ${at('zeit')}></label></div>
+  <div class="f"><label style="flex:1">Adresse<input value="${esc(x.adr||'')}" ${at('adr')}></label>${x.adr?`<a class="lk" href="${esc(routeUrl((x.titel?x.titel+', ':'')+x.adr))}" target="_blank" rel="noopener">🧭 Route</a>`:''}</div>
+  <div class="f"><label>Bestätigungs-Nr.<input value="${esc(x.nr||'')}" ${at('nr')}></label><label>Kostenlos stornierbar bis<input type="date" value="${esc(x.storno||'')}" ${at('storno')}></label></div>
+  <div class="f"><label style="flex:1">Link zur Buchung<input value="${esc(x.link||'')}" placeholder="https://…" ${at('link')}></label></div>
+  <div class="f"><label>Wer bucht?<select ${at('wer')}>${tOpts(T,x.wer||'ich')}</select></label><label>Wer zahlt?<select ${at('zahlt')}>${tOpts(T,x.zahlt||'ich')}</select></label><label style="width:110px">Betrag €<input type="number" inputmode="decimal" min="0" step="0.01" value="${esc(x.ist||'')}" ${at('ist')}></label></div>
+  ${teilHtml('buch',x)}
+  <div class="f" style="margin-top:6px">${cq('Reserviert?','buch|'+id+'|status|'+(x.status==='offen'||!x.status?'reserviert':'offen')).replace('<input','<input'+(x.status&&x.status!=='offen'?' checked':''))}${cq('Bezahlt?','buch|'+id+'|status|'+(x.status==='bezahlt'?'reserviert':'bezahlt')).replace('<input','<input'+(x.status==='bezahlt'?' checked':''))}</div>
+  ${belegBlock('buch',id)}
+  <div class="f"><button class="lk" data-act="bpaste" data-v="${esc(id)}">📋 Bestätigungsmail einfügen</button></div>
+  <div class="f" style="justify-content:space-between;margin-top:12px"><button class="d sm" data-act="buchdel" data-v="${esc(id)}">${armDel===id?'Wirklich löschen?':'Löschen'}</button><button class="b" data-act="close">Fertig</button></div>`)}
+function dlgAusg(id){const x=S.ausg[id];if(!x)return;const T=teiln(x.anlass),at=f=>`data-c="ausg" data-i="${esc(id)}" data-f="${f}"`;
+  openDlg(x.titel||'Ausgabe',`<div class="f"><label style="flex:1">Was?<input value="${esc(x.titel||'')}" ${at('titel')}></label><label>Kategorie<select ${at('kat')}>${opts(KAT,x.kat||'')}</select></label></div>
+  <div class="f"><label style="width:110px">Betrag €<input type="number" inputmode="decimal" min="0" step="0.01" value="${esc(x.ist||'')}" ${at('ist')}></label><label>Bezahlt von<select ${at('von')}>${tOpts(T,x.von||'ich')}</select></label><label>Datum<input type="date" value="${esc(x.datum||'')}" ${at('datum')}></label></div>
+  ${teilHtml('ausg',x)}${belegBlock('ausg',id)}
+  <div class="f" style="justify-content:space-between;margin-top:12px"><button class="d sm" data-act="ausgdel" data-v="${esc(id)}">${armDel===id?'Wirklich löschen?':'Löschen'}</button><button class="b" data-act="close">Fertig</button></div>`)}
+function dlgAusgNew(){const T=teiln(cur);
+  openDlg('Neue Ausgabe',`<form id="af"><div class="f"><label style="flex:1">Was?<input id="aw" placeholder="z. B. Abendessen, Museum" style="font-size:16px"></label></div>
+  <div class="f"><label style="width:120px">Betrag €<input id="ab" type="number" inputmode="decimal" min="0" step="0.01" style="font-size:16px"></label><label>Bezahlt von<select id="av">${tOpts(T,'ich')}</select></label></div>
+  <div class="mu">Wird gleich auf alle ${T.length} aufgeteilt – ändern unter „Details“.</div>
+  <div class="f" style="justify-content:space-between;margin-top:12px"><button class="o" type="button" data-act="anewd">Details / Beleg</button><button class="b" type="submit">Speichern</button></div></form>`);
+  const mk=()=>{const w=$('#aw').value.trim(),b=$('#ab').value;if(!w&&!b)return null;const o={id:uid(),anlass:cur,titel:w||'Ausgabe',ist:b,von:$('#av').value,teil:'alle',datum:iso(new Date())};put('ausg',o);return o};
+  $('#af').addEventListener('submit',ev=>{ev.preventDefault();if(mk()){$('#dlg').close();render()}});aNewMk=mk;setTimeout(()=>{const e=$('#aw');e&&e.focus()},50)}
+let aNewMk=null;
+function parseBooking(tx){const t=String(tx||''),r={},lo=t.toLowerCase();
+  const nr=t.match(/(?:buchungs|bestätigungs|bestaetigungs|reservierungs|auftrags|confirmation)[-\s]*(?:nummer|nr\.?|code|number)\s*[:#]?\s*([A-Z0-9][A-Z0-9\-]{4,})/i);if(nr)r.nr=nr[1];
+  const ds=[...t.matchAll(/\b(\d{1,2})\.\s?(\d{1,2})\.\s?(20\d{2})\b/g)].map(m=>m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'));if(ds[0])r.von=ds[0];if(ds[1]&&ds[1]>ds[0])r.bis=ds[1];
+  const z=t.match(/\b([01]?\d|2[0-3]):([0-5]\d)\s*(?:uhr)?/i);if(z)r.zeit=z[1].padStart(2,'0')+':'+z[2];
+  const st=t.match(/(?:kostenlos|kostenfrei|gebührenfrei)\s+storn\w*\s+(?:bis|vor)\s+(?:zum\s+)?(\d{1,2})\.\s?(\d{1,2})\.\s?(20\d{2})/i);if(st)r.storno=st[3]+'-'+st[2].padStart(2,'0')+'-'+st[1].padStart(2,'0');
+  const a=amtFromText(t.replace(/(?:€|EUR)\s*(?=\d)/g,''));if(a)r.ist=String(a);
+  r.typ=/hotel|unterkunft|check-?in|airbnb|booking\.com|ferienwohnung|apartment|pension/.test(lo)?'unterkunft':/mietwagen|sixt|europcar|hertz|avis|enterprise/.test(lo)?'mietwagen':/\bbahn\b|\bdb\b|\bice\b|zugbindung|flug|lufthansa|eurowings|ryanair|boarding|flixbus/.test(lo)?'anreise':/tisch|restaurant|opentable|quandoo|reservierung für \d/.test(lo)?'restaurant':'aktivitaet';
+  const h=t.match(/^(?:.*?)((?:hotel|pension|gasthof|apartment|restaurant)\s+[^\n|,]{2,40})/im);if(h)r.titel=h[1].trim();
+  const lk=t.match(/LINK:\s*(https?:\/\/\S+)/)||t.match(/https?:\/\/[^\s"'<>]+/);if(lk)r.link=lk[1]||lk[0];
+  const ad=t.match(/([A-ZÄÖÜ][\wäöüßÄÖÜ.\-]*(?: [\wäöüßÄÖÜ.\-]+)*?\s?(?:straße|strasse|str\.|gasse|platz|weg|allee|ring|damm)\s*\d+[a-z]?\s*,?\s*\d{4,5}\s+[A-ZÄÖÜ][\wäöüß\-]+)/i);if(ad)r.adr=ad[1].trim();
+  return r}
+
 /* ---------- Logik ---------- */
 const bedOf=a=>Object.values(S.bed).filter(b=>b.anlass===a);
 const giftsOf=b=>Object.values(S.gesch).filter(g=>g.bed===b);
@@ -344,30 +512,34 @@ function render(){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   applyTheme();
   if(cur&&!S.anlaesse[cur])cur=null;
-  if(!cur){const l=Object.values(S.anlaesse).sort((x,y)=>(x.datum||'').localeCompare(y.datum||''));cur=l.length?l[0].id:null}
-  $('#app').innerHTML=({cockpit:vCockpit,aufg:vAufg,besorg:vBesorg,geld:vGeld,personen:vPersonen,anlaesse:vAnlaesse}[tab]||vCockpit)();
+  if(!cur){const l=Object.values(S.anlaesse).filter(a=>!a.arch).sort((x,y)=>(x.datum||'').localeCompare(y.datum||''));cur=l.length?l[0].id:null}
+  {const isT=!!cur&&themeOf(S.anlaesse[cur])==='trip',rb=document.querySelector('[data-tab=reise]');if(rb)rb.hidden=!isT;if(tab==='reise'&&!isT)tab='cockpit'}
+  $('#app').innerHTML=({cockpit:vCockpit,reise:vReise,belege:vBelege,aufg:vAufg,besorg:vBesorg,geld:vGeld,personen:vPersonen,anlaesse:vAnlaesse}[tab]||vCockpit)();
 }
 const gInfo=g=>g.anlass?(g.titel||'Aufgabe'):(g.titel||'Geschenk')+' für '+pn((S.bed[g.bed]||{}).person);
 const anl=g=>g.anlass||(S.bed[g.bed]||{}).anlass;
 const aufgOf=a=>Object.values(S.aufg).filter(x=>x.anlass===a);
+const cq=(l,q)=>`<label class="cq"><input type="checkbox" data-q="${esc(q)}">${esc(l)}</label>`;
 const lks=L=>L.filter(Boolean).length?`<div class="rl">${L.filter(Boolean).join('')}</div>`:'<div class="rl"></div>';
-const r3=(act,v,t,sub,mid,amt,ok)=>`<div class="r3" data-act="${act}" data-v="${esc(v)}"><span><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t)}</div>${sub?`<div class="sub">${sub}</div>`:''}</span><span class="st${ok?' ok':''}">${esc(mid||'')}</span><span>${amt?eur(amt):''}</span></div>`;
+const r3=(act,v,t,sub,mid,amt,ok)=>`<div class="r3" data-act="${act}" data-v="${esc(v)}"><span><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t)}</div>${sub?`<div class="sub">${sub}</div>`:''}</span>${mid?`<span class="st${ok?' ok':''}">${esc(mid)}</span>`:'<span></span>'}<span>${amt?eur(amt):''}</span></div>`;
 const sec=(t,n,inner,empty)=>`<div class="card"><h3>${t} (${n})</h3>${n?inner:`<div class="mu">${empty}</div>`}</div>`;
 const done=(n,inner)=>n?`<details class="card"><summary><h3>✓ Erledigt (${n})</h3> <span class="mu">anzeigen</span></summary>${inner}</details>`:'';
 const fr=d=>{if(!d)return '';const x=daysTo(d);return x<0?`<span style="color:var(--rot)">überfällig seit ${fd(d)}</span>`:'bis '+fd(d)};
 const lk=(l,act,v,x)=>`<button class="lk" data-act="${act}" data-v="${esc(v)}"${x?` data-x="${x}"`:''}>${l}</button>`;
+function bHead(){return `<div class="card"><div class="f" style="justify-content:space-between">${anlassSelect()}<button class="lk" data-act="newbes">+ Besorgung für andere</button></div><div class="f" style="margin-top:6px"><button class="fc${bmode!=='unterwegs'?' on':''}" data-act="bm" data-x="status">Nach Status</button><button class="fc${bmode==='unterwegs'?' on':''}" data-act="bm" data-x="unterwegs">🛒 Unterwegs</button></div></div>`}
 function vBesorg(){
   if(!cur)return vCockpit();
   const A=S.anlaesse[cur],bb=frist(A,'bestellbis',7),gs=Object.values(S.gesch).filter(g=>(S.bed[g.bed]||{}).anlass===cur),fw=g=>'für '+esc(pn((S.bed[g.bed]||{}).person));
   const zu=gs.filter(g=>byMe(g)&&g.status==='idee'),wu=bedOf(cur).filter(b=>b.wunsch&&!giftsOf(b.id).some(isMine)&&b.gmod!=='keins');
   const na=gs.filter(g=>byMe(g)&&(g.status==='bestellt'||g.status==='versandt')),ot=gs.filter(g=>!byMe(g)&&isMine(g));
   const er=gs.filter(g=>byMe(g)&&['geliefert','verpackt','verschenkt'].includes(g.status));
-  const zuH=zu.map(g=>r3('gq',g.id,g.titel||'Geschenk',fw(g)+' · '+fr(bb),'',cost(g))+lks([lk('Habe bestellt','gset1',g.id,'bestellt'),lk('📧 Bestellmail','gsearch',g.id),safeUrl(g.link)?`<a class="lk" href="${esc(g.link)}" target="_blank" rel="noopener">Shop</a>`:''])).join('')
+  const zuH=zu.map(g=>r3('gq',g.id,g.titel||'Geschenk',fw(g)+' · '+fr(bb),'',cost(g))+lks([cq(g.laden&&S.laeden[g.laden]?'Besorgt?':'Bestellt?','gesch|'+g.id+'|status|'+(g.laden&&S.laeden[g.laden]?'geliefert':'bestellt')),g.laden&&S.laeden[g.laden]?routeLk(S.laeden[g.laden]):lk('📧 Bestellmail','gsearch',g.id),safeUrl(g.link)?`<a class="lk" href="${esc(g.link)}" target="_blank" rel="noopener">Shop</a>`:''])).join('')
     +wu.map(b=>r3('bed',b.id,(ws(b)==='keiner'?'Idee: ':'Wunsch: ')+b.wunsch,'für '+esc(pname(b)),'','')+lks([lk('Als Geschenk anlegen','wun2g',b.id)])).join('');
-  const naH=na.map(g=>r3('gq',g.id,g.titel||'Geschenk',fw(g)+(g.status==='versandt'?' · unterwegs':' · bestellt'),'',cost(g))+lks([lk('Ist angekommen','gset1',g.id,'geliefert'),safeUrl(g.track)?`<a class="lk" href="${esc(g.track)}" target="_blank" rel="noopener">Sendung</a>`:'',lk('📧 Versandmail','gsearch',g.id)])).join('')
+  const naH=na.map(g=>r3('gq',g.id,g.titel||'Geschenk',fw(g)+(g.status==='versandt'?' · unterwegs':' · bestellt'),'',cost(g))+lks([cq('Angekommen?','gesch|'+g.id+'|status|geliefert'),safeUrl(g.track)?`<a class="lk" href="${esc(g.track)}" target="_blank" rel="noopener">Sendung</a>`:'',lk('📧 Versandmail','gsearch',g.id)])).join('')
     +ot.map(g=>r3('gq',g.id,g.titel||'Geschenk',fw(g)+' · besorgt von '+esc(pn(norm(g).besorger)),'bei '+pn(norm(g).besorger),myShare(g))+lks([])).join('');
   const erH=er.map(g=>r3('gq',g.id,g.titel||'Geschenk',fw(g),SHORT[g.status],cost(g),1)+lks([])).join('');
-  return `<div class="card"><div class="f" style="justify-content:space-between">${anlassSelect()}<button class="lk" data-act="newbes">+ Besorgung für andere</button></div></div>
+  if(bmode==='unterwegs')return bHead()+vUnterwegs();
+  return `${bHead()}
   ${sec('Zu besorgen',zu.length+wu.length,zuH,'Nichts mehr zu besorgen.')}${sec('Nachhalten',na.length+ot.length,naH,'Nichts unterwegs.')}${done(er.length,erH)}`;
 }
 function dlgNewBes(){const pp=Object.values(S.personen).sort((x,y)=>x.name.localeCompare(y.name));
@@ -380,8 +552,8 @@ function vGeld(){
   const ks=Object.keys(by).filter(k=>Math.abs(by[k])>0.004).sort((a,b)=>pn(a).localeCompare(pn(b)));
   const zahl=ks.filter(k=>by[k]<0),nach=ks.filter(k=>by[k]>0),er=l.filter(x=>x.bez);
   const cnt=(k,r)=>l.filter(x=>!x.bez&&x.wer===k&&x.r===r).length;
-  const zH=zahl.map(k=>r3('geldp',k,pn(k),cnt(k,-1)+' Posten · antippen für Einzelheiten','ich zahle',-by[k])+lks([lk('Bezahlt','ausgl',k)])).join('');
-  const nH=nach.map(k=>r3('geldp',k,pn(k),cnt(k,1)+' Posten · antippen für Einzelheiten','schuldet mir',by[k])+lks([lk('Erhalten','ausgl',k)])).join('');
+  const zH=zahl.map(k=>r3('geldp',k,pn(k),cnt(k,-1)+' Posten · antippen für Einzelheiten','ich zahle',-by[k])+lks([cq('Bezahlt?','ausgl|'+k)])).join('');
+  const nH=nach.map(k=>r3('geldp',k,pn(k),cnt(k,1)+' Posten · antippen für Einzelheiten','schuldet mir',by[k])+lks([cq('Erhalten?','ausgl|'+k)])).join('');
   const eH=er.map(x=>r3('geldp',x.wer,gInfo(x.g),esc(pn(x.wer))+' · '+(x.r>0?'an mich':'von mir'),'bezahlt',x.amt,1)+lks([])).join('');
   const tot=ks.reduce((a,k)=>a+by[k],0);
   return `<div class="card"><div class="banner ${tot>=0?'ok':'no'}" style="font-size:18px">Saldo: ${tot>=0?'+':''}${eur(tot)}</div><div class="mu">Plus = andere schulden mir · Minus = ich schulde</div></div>
@@ -404,7 +576,7 @@ function vAufg(){
   if(!cur)return vCockpit();
   const l=aufgOf(cur),srt=(x,y)=>(x.frist||'9').localeCompare(y.frist||'9');
   const zu=l.filter(x=>x.wer==='ich'&&x.status!=='erledigt').sort(srt),na=l.filter(x=>x.wer!=='ich'&&x.status!=='erledigt').sort(srt),er=l.filter(x=>x.status==='erledigt');
-  const row=(x,mid,ok)=>r3('aufg',x.id,x.titel,fr(x.frist),mid,cost(x),ok)+lks(ok?[]:[lk('Erledigt','adv1',x.id,'erledigt')]);
+  const row=(x,mid,ok)=>r3('aufg',x.id,x.titel,fr(x.frist),mid,cost(x),ok)+lks(ok?[]:[cq('Erledigt?','aufg|'+x.id+'|status|erledigt'),x.laden&&S.laeden[x.laden]?routeLk(S.laeden[x.laden]):'']);
   return `<div class="card"><div class="f">${anlassSelect()}</div>
   <form id="qaf" class="f" style="margin-top:6px"><input id="qat" placeholder="+ Aufgabe, z. B. Torte abholen" enterkeyhint="done" style="flex:1"><button class="o sm" type="submit">Hinzufügen</button></form></div>
   ${sec('Zu tun',zu.length,zu.map(x=>row(x,x.status==='arbeit'?'in Arbeit':'')).join(''),'Nichts zu tun.')}
@@ -417,9 +589,11 @@ function dlgAufg(id){
   openDlg('Aufgabe',`<div class="f"><label style="flex:1">Was<input value="${esc(x.titel)}" ${at('titel')}></label><label>Wer<select ${at('wer')}>${pOpts(x.wer)}</select></label></div>
   <div class="f"><label>Bis<input type="date" value="${esc(x.frist||'')}" ${at('frist')}></label><label>Status<select ${at('status')}>${opts(ASTAT,x.status)}</select></label></div>
   <div class="f"><label style="flex:1">Notiz<input value="${esc(x.notiz||'')}" ${at('notiz')}></label></div>
+  ${ladenRow('aufg',id,x.laden)}
   <h3>Kosten</h3><div class="f"><label>Geplant €<input type="number" min="0" step="0.01" value="${esc(x.plan||'')}" ${at('plan')} style="width:100px"></label>
   <label>Tatsächlich €<input type="number" min="0" step="0.01" value="${esc(x.ist||'')}" ${at('ist')} style="width:100px"></label>
   <label>Bezahlt von<select ${at('besorger')}>${pOpts(x.besorger)}</select></label></div>
+  ${belegBlock('aufg',id)}
   ${x.src==='marken'?`<div class="f"><button class="o" data-act="medit" data-v="${esc(id)}">Briefmarken bearbeiten</button></div>`:''}
   ${shareBlock(x,'aufg','Beteiligter')}
   <div class="f" style="justify-content:space-between;margin-top:14px"><button class="d" data-act="delaufg" data-v="${esc(id)}">${armDel===id?'Wirklich löschen?':'Löschen'}</button><button class="b" data-act="close">Fertig</button></div>`);
@@ -431,8 +605,15 @@ function standText(p,a,g){
   if(p){const bs=bedOf(cur);if(bs.length){L.push('','*Personen*');bs.forEach(b=>{const e=eval_(b);L.push({rot:'🔴',gelb:'🟡',gruen:'🟢'}[e.a]+' '+pname(b)+(e.o.length?': '+e.o.join(', '):''))})}}
   if(g){const by={};posten().filter(x=>!x.bez&&anl(x.g)===cur).forEach(x=>by[x.wer]=(by[x.wer]||0)+x.r*x.amt);const ks=Object.keys(by).filter(k=>Math.abs(by[k])>0.004);
     if(ks.length){L.push('','*Geld offen*');ks.forEach(k=>L.push(by[k]>0?pn(k)+' → mich: '+eur(by[k]):'Ich → '+pn(k)+': '+eur(-by[k])))}}
+  if(themeOf(A)==='trip'){const bs=buchOf(cur).sort((x,y)=>(x.von||'9').localeCompare(y.von||'9'));if(bs.length){L.push('','*Buchungen*');bs.forEach(x=>L.push((x.status==='bezahlt'?'✅':x.status==='reserviert'?'📌':'⬜')+' '+(BT[x.typ]||BT.aktivitaet)[0]+' '+(x.titel||(BT[x.typ]||BT.aktivitaet)[1])+(x.von?' · '+fd(x.von)+(x.zeit?' '+x.zeit:''):'')+((x.wer||'ich')!=='ich'?' – '+pn(x.wer):'')+(cost(x)?' · '+eur(cost(x)):'')+(x.nr?' · Nr. '+x.nr:'')))}
+    const kt=kasseText(cur,true);if(kt)L.push('',kt)}
   if(A.budget){const sum=bedOf(cur).reduce((s,b)=>s+eval_(b).sum,0)+aufgOf(cur).reduce((s,x)=>s+myShare(x),0);L.push('','Budget: '+eur(sum)+' von '+eur(A.budget))}
   return L.join('\n');
+}
+function kasseText(a,short){const A=S.anlaesse[a]||{},K=kasse(a);if(!K.tot)return short?'':'*Reisekasse '+(A.name||'')+'*\nNoch keine Ausgaben.';
+  const L=[short?'*Reisekasse*':'*Reisekasse '+(A.name||'')+'*','Gesamt: '+eur(K.tot)+' · pro Kopf im Schnitt '+eur(K.tot/teiln(a).length)];
+  if(K.tr.length){L.push(short?'':'','Ausgleich:');K.tr.forEach(t=>L.push((t.ok?'✅ ':'⬜ ')+pn(t.von)+' → '+pn(t.an)+': '+eur(t.amt)))}else L.push('✓ Alles ausgeglichen');
+  if(K.offen&&!short)L.push('','(Noch nicht bezahlte Buchungen über '+eur(K.offen)+' sind nicht enthalten.)');return L.filter((x,i)=>x!==''||i).join('\n')
 }
 function dlgStand(){
   const ck=(i,d)=>{const e=$('#'+i);return e?e.checked:d};const p=ck('st_p',false),a=ck('st_a',true),g=ck('st_g',true),tx=standText(p,a,g);
@@ -449,6 +630,7 @@ function giftHtml(g0){
   <label>Tatsächlich €<input type="number" min="0" step="0.01" value="${esc(g.ist||'')}" ${at('ist')} style="width:100px"></label>
   <label>Besorger (zahlt)<select ${at('besorger')}>${pOpts(g.besorger)}</select></label></div>
   ${shareBlock(g,'gesch','Schenker')}
+  ${ladenRow('gesch',g.id,g.laden)}
   <div class="f"><label>Shop-Link<input value="${esc(g.link||'')}" placeholder="https://…" ${at('link')}></label>
   <label>Tracking-Link<input value="${esc(g.track||'')}" placeholder="https://…" ${at('track')}></label></div>
   ${g.bestnr||g.sendnr?`<div class="mu">${g.bestnr?'Bestellnummer: '+esc(g.bestnr):''}${g.bestnr&&g.sendnr?' · ':''}${g.sendnr?'Sendungsnummer: '+esc(g.sendnr):''}</div>`:''}
@@ -457,12 +639,13 @@ function giftHtml(g0){
   <div class="f"><button class="b" data-act="paste">📋 Einfügen</button>${TOUCH?'':'<label class="mu">oder .eml-Datei<input type="file" id="mailf" accept=".eml,.txt,message/rfc822,text/plain"></label>'}</div>
   <textarea id="mailtx" rows="${TOUCH?3:5}" style="width:100%;font:inherit;padding:7px;border:1px solid var(--bd);border-radius:4px" placeholder="Hier erscheint der Mail-Text"></textarea>
   <div class="f"><button class="b" data-act="mailgo" data-v="${id}">Auslesen</button><button class="o" data-act="mail" data-v="">Abbrechen</button><span class="mu" id="pmsg"></span></div></div>`:''}
+  ${belegBlock('gesch',g.id)}
   ${(g.mails||[]).length?`<div class="mu" style="margin:4px 0">📧 ${g.mails.map(x=>`<a href="${esc(safeUrl(x.link))}" target="_blank" rel="noopener">${esc(x.subj)}</a>`).join(' · ')}</div>`:''}
   <div class="f"><button class="b" data-act="gsearch" data-v="${id}">📧 In Gmail suchen</button><button class="o" data-act="mail" data-v="${id}">📋 Mail-Text einfügen</button>${safeUrl(g.link)?`<a href="${esc(g.link)}" target="_blank" rel="noopener">Shop öffnen</a>`:''}${safeUrl(g.track)?`<a href="${esc(g.track)}" target="_blank" rel="noopener">Sendung verfolgen</a>`:''}
   <button class="d" data-act="delg" data-v="${id}">${armDel===g.id?'Wirklich löschen?':'Löschen'}</button></div></div>`;
 }
 function anlassSelect(){
-  const l=Object.values(S.anlaesse).sort((x,y)=>(x.datum||'').localeCompare(y.datum||''));
+  const l=Object.values(S.anlaesse).filter(a=>!a.arch||a.id===cur).sort((x,y)=>(x.datum||'').localeCompare(y.datum||''));
   return '<select data-act="pick">'+l.map(a=>`<option value="${esc(a.id)}"${a.id===cur?' selected':''}>${esc(a.name)}</option>`).join('')+'</select>';
 }
 function vCockpit(){
@@ -478,6 +661,7 @@ function vCockpit(){
   const frei=Object.values(S.personen).filter(p=>!bs.some(x=>x.b.person===p.id)).sort((x,y)=>x.name.localeCompare(y.name));
   return `<div class="card"><div class="f">${anlassSelect()}${dt!==null?`<span class="mu">${(()=>{const T=THEMES[themeOf(A)];return dt>=0?(T.logo?T.logo+' ':'')+'noch '+dt+(dt===1?' Tag ':' Tage ')+(T.cd||''):'vorbei'})()}</span>`:''}</div>
   <div class="f" style="justify-content:space-between"><div class="banner ${ok?'ok':'no'}">Alle bedacht? ${ok?'✔ Ja':bs.length?'Noch nicht – '+n.rot+' offen':'Noch keine Personen'}</div><button class="b" data-act="stand">Stand teilen</button></div>
+  ${dt!==null&&dt<-14&&!A.arch&&!A.archAsk?`<div style="margin:6px 0;padding:8px 10px;background:var(--bg);border-radius:8px">${esc(A.name)} ist vorbei – abschließen? <button class="lk" data-act="archq" data-v="${esc(A.id)}">Abschließen</button><button class="lk" data-act="archlater" data-v="${esc(A.id)}" style="margin-left:14px">Später</button></div>`:''}${A.arch?'<div class="mu" style="margin:4px 0">🗄 Archiviert – nur zum Ansehen. Unter „Anlässe“ wieder aktivieren.</div>':''}
   <div class="mu" style="margin-top:4px">${bs.length} Personen · ${nb} nicht bestellt · ${unter} unterwegs</div>
   ${(()=>{const c=cardStats(cur);return c.n?`<div class="mu">✉ ${c.n} ${c.n===1?'Karte':'Karten'} · ${c.post} per Post = ${c.post} ${c.post===1?'Briefmarke':'Briefmarken'} · noch ${c.offen} zu schreiben</div>`:''})()}
   ${bud?`<div class="mu" style="margin-top:8px">Budget: ${eur(sum)} von ${eur(bud)}</div><div class="bar${sum>bud?' over':''}"><i style="width:${Math.min(100,sum/bud*100)}%"></i></div>`:`<div class="mu" style="margin-top:8px">Ausgaben: ${eur(sum)}</div>`}
@@ -493,6 +677,48 @@ const PORTO=[[0.95,'0,95 € Postkarte/Standardbrief (2026)'],[1.10,'1,10 € Ko
 const fmtE=v=>Number(v).toFixed(2).replace('.',',')+' €';
 function cardStats(a){const c=bedOf(a).filter(b=>b.kanal==='karte');const post=c.filter(b=>b.post!==false);return{n:c.length,post:post.length,offen:c.filter(b=>(b.gstat||'offen')==='offen').length,unfrank:post.filter(b=>b.gstat!=='verschickt').length}}
 const portoDef=()=>{const A=S.anlaesse[cur]||{};return A.datum&&A.datum>='2027-01-01'?1.15:0.95};
+function delAnlass(v){bedOf(v).forEach(b=>{giftsOf(b.id).forEach(g=>{belOf('gesch',g.id).forEach(x=>delBeleg(x.id));drop('gesch',g.id)});drop('bed',b.id)});aufgOf(v).forEach(x=>{belOf('aufg',x.id).forEach(y=>delBeleg(y.id));drop('aufg',x.id)});['buch','ausg'].forEach(c=>{if(S[c])Object.values(S[c]).filter(x=>x.anlass===v).forEach(x=>{belOf(c,x.id).forEach(y=>delBeleg(y.id));drop(c,x.id)})});drop('anlaesse',v);if(cur===v){cur=null;LS.del('ab.cur')}}
+function dlgArch(v){const A=S.anlaesse[v];if(!A)return;const old=cur;cur=v;const td=todos().filter(t=>t.act!=='tab').length;cur=old;
+  const by={};posten().filter(x=>!x.bez&&anl(x.g)===v).forEach(x=>by[x.wer]=(by[x.wer]||0)+x.r*x.amt);const money=Object.entries(by).filter(([k,x])=>Math.abs(x)>0.004);
+  openDlg(A.name+' abschließen',`<div style="margin-bottom:8px">Archivierte Anlässe verschwinden aus Übersicht und Auswahl, bleiben aber unter „Anlässe → Archiv“ lesbar und lassen sich wieder aktivieren.</div>
+  ${td||money.length?`<div style="background:var(--bg);border-radius:8px;padding:8px 10px"><b style="font-weight:500">Noch offen:</b><br>${td?td+' offene Punkte unter „Als Nächstes“<br>':''}${money.map(([k,x])=>esc(x>0?pn(k)+' schuldet Ihnen '+eur(x):'Sie schulden '+pn(k)+' '+eur(-x))).join('<br>')}${money.length?'<br><span class="mu">Offene Beträge bleiben im Reiter Geld sichtbar.</span>':''}</div>`:'<div class="mu">Alles erledigt.</div>'}
+  <div class="f" style="justify-content:space-between;margin-top:12px"><button class="o" data-act="close">Abbrechen</button><button class="b" data-act="arch" data-v="${esc(v)}">${td||money.length?'Trotzdem archivieren':'Archivieren'}</button></div>`)}
+const inGQ=()=>!!document.querySelector('#dlg[open] [data-act=gset]');
+const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/macintosh/i.test(navigator.userAgent));
+const routeUrl=adr=>IOS?'https://maps.apple.com/?daddr='+encodeURIComponent(adr):'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(adr);
+const routeLk=L=>L&&L.adr?`<a class="lk" href="${esc(routeUrl(L.name+', '+L.adr))}" target="_blank" rel="noopener">🧭 Route</a>`:'';
+const ladenOpts=v=>'<option value="">Online / noch offen</option>'+Object.values(S.laeden).sort((a,b)=>a.name.localeCompare(b.name)).map(l=>`<option value="${esc(l.id)}"${l.id===v?' selected':''}>${esc(l.name)}${l.adr?', '+esc(l.adr):''}</option>`).join('')+'<option value="__neu">+ Neues Geschäft …</option>';
+const ladenRow=(c,i,v)=>`<div class="f"><label style="flex:1;min-width:180px">Wo kaufen?<select data-c="${c}" data-i="${esc(i)}" data-f="laden">${ladenOpts(v)}</select></label>${routeLk(S.laeden[v])}</div>`;
+let ladenFor=null;
+function dlgLaden(id,forRef){ladenFor=forRef||null;const L=id?S.laeden[id]:{name:'',adr:''};
+  openDlg(id?'Geschäft':'Neues Geschäft',`<form id="lf"><label style="display:flex;flex-direction:column;font-size:13px;color:var(--mu);gap:4px">Name<input id="lname" value="${esc(L.name)}" placeholder="z. B. DM" style="font-size:16px"></label>
+  <label style="display:flex;flex-direction:column;font-size:13px;color:var(--mu);gap:4px;margin-top:10px">Adresse<input id="ladr" value="${esc(L.adr||'')}" placeholder="Straße Hausnummer, Ort" style="font-size:16px"></label>
+  <div style="margin-top:6px">${routeLk(L)}</div>
+  <div class="f" style="justify-content:space-between;margin-top:12px">${id?`<button class="d sm" type="button" data-act="ldel" data-v="${esc(id)}">${armDel===id?'Wirklich löschen?':'Löschen'}</button>`:'<span></span>'}<button class="b" type="submit">Speichern</button></div></form>`);
+  $('#lf').addEventListener('submit',ev=>{ev.preventDefault();const n=$('#lname').value.trim();if(!n)return;const o=Object.assign({},id?S.laeden[id]:{id:uid()},{name:n,adr:$('#ladr').value.trim()});put('laeden',o);
+    if(ladenFor){const[c,i,gq]=ladenFor;ladenFor=null;const x=Object.assign({},c==='gesch'||c==='aufg'?norm(S[c][i]):S[c][i],{laden:o.id});put(c,x);if(gq)dlgGQ(i);else if(c==='gesch'){openGift=i;dlgBed(x.bed)}else if(c==='aufg')dlgAufg(i);else{$('#dlg').close();render()}}else{$('#dlg').close();render()}});
+  setTimeout(()=>{const x=$('#lname');x&&!x.value&&x.focus()},50)}
+function ladenCard(){const l=Object.values(S.laeden).sort((a,b)=>a.name.localeCompare(b.name));
+  return `<div class="card"><div class="f" style="justify-content:space-between"><h3 style="margin:0">Meine Geschäfte (${l.length})</h3><button class="lk" data-act="lnew">+ Geschäft</button></div>
+  ${l.map(L=>`<div class="r3" data-act="ledit" data-v="${esc(L.id)}"><span><div>${esc(L.name)}</div><div class="sub">${esc(L.adr||'ohne Adresse')}</div></span><span></span><span></span></div>${lks([routeLk(L)])}`).join('')||'<div class="mu">Noch keine. Für Einkäufe im Laden (z. B. DM, Rossmann) mit Adresse und Route.</div>'}</div>`}
+let bmode='status';try{bmode=localStorage.getItem('ab.bm')||'status'}catch(e){}
+function vUnterwegs(){
+  const A=S.anlaesse[cur],bs=bedOf(cur),sum=bs.reduce((a,b)=>a+eval_(b).sum,0)+aufgOf(cur).reduce((a,x)=>a+myShare(x),0),bud=Number(A.budget)||0;
+  const grp={},add=(k,it)=>{if(k)(grp[k]=grp[k]||[]).push(it)};
+  Object.values(S.gesch).filter(g=>(S.bed[g.bed]||{}).anlass===cur&&byMe(g)&&g.status==='idee').forEach(g=>add(g.laden&&S.laeden[g.laden]?g.laden:(safeUrl(g.link)?'_online':'_irgend'),{t:'g',o:g}));
+  aufgOf(cur).filter(x=>x.status!=='erledigt'&&x.wer==='ich').forEach(x=>add(x.laden&&S.laeden[x.laden]?x.laden:(/kauf|besorg|hol|abhol/i.test(x.titel)||['karten','papier','marken'].includes(x.src)?'_irgend':null),{t:'a',o:x}));
+  const item=it=>{if(it.t==='g'){const g=it.o,b=S.bed[g.bed]||{},p=S.personen[b.person]||{},ex=[b.wunsch&&ws(b)!=='keiner'?'Wunsch: '+b.wunsch:'',p.notiz||''].filter(Boolean).join(' · ');
+      return `<div class="r3" data-act="gq" data-v="${esc(g.id)}"><span><div>${esc(g.titel||'Geschenk')}</div><div class="sub">für ${esc(pname(b))}${ex?' · '+esc(ex):''}</div></span><span></span><span>${cost(g)?'~'+eur(cost(g)):''}</span></div>`+lks([cq(safeUrl(g.link)&&!g.laden?'Bestellt?':'Besorgt?','gesch|'+g.id+'|status|'+(safeUrl(g.link)&&!g.laden?'bestellt':'geliefert'))])}
+    const x=it.o;return `<div class="r3" data-act="aufg" data-v="${esc(x.id)}"><span><div>${esc(x.titel)}</div><div class="sub">Aufgabe${x.frist?' · '+fr(x.frist):''}</div></span><span></span><span>${cost(x)?'~'+eur(cost(x)):''}</span></div>`+lks([cq('Besorgt?','aufg|'+x.id+'|status|erledigt')])};
+  const keys=Object.keys(grp).filter(k=>k[0]!=='_').sort((a,b)=>S.laeden[a].name.localeCompare(S.laeden[b].name)).concat(['_irgend','_online'].filter(k=>grp[k]));
+  return `${bud?`<div class="card" style="padding:10px 14px"><b style="font-weight:500">Noch ${eur(bud-sum)} Budget übrig</b> <span class="mu">von ${eur(bud)}</span></div>`:''}
+  ${keys.map(k=>{const L=S.laeden[k];return `<div class="card"><div class="f" style="justify-content:space-between;margin:0 0 4px"><h3 style="margin:0">${k==='_irgend'?'Irgendwo':k==='_online'?'Online bestellen':'🏬 '+esc(L.name)}</h3>${L?routeLk(L):''}</div>${L&&L.adr?`<div class="mu">${esc(L.adr)}</div>`:''}${grp[k].map(item).join('')}</div>`}).join('')||'<div class="card mu">Nichts mehr zu besorgen.</div>'}
+  <div class="card mu">Tipp: Bei Geschenken unter „Wo kaufen?“ ein Geschäft wählen, dann sortiert die App nach Läden.</div>`}
+function dlgPaid(c,i){const o=S[c][i];if(!o)return;
+  openDlg('Gekauft: '+(o.titel||''),`<form id="pf2"><label style="display:flex;flex-direction:column;font-size:13px;color:var(--mu);gap:4px">Bezahlt € (optional)<input id="pbet" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(o.ist||o.plan||'')}" style="font-size:16px;width:140px"></label>
+  <div style="margin-top:10px">${belegBlock(c,i)}</div>
+  <div class="f" style="justify-content:flex-end;margin-top:12px"><button class="b" type="submit">Fertig</button></div></form>`);
+  $('#pf2').addEventListener('submit',ev=>{ev.preventDefault();const v=$('#pbet').value;if(v&&S[c][i])put(c,Object.assign({},c==='gesch'||c==='aufg'?norm(S[c][i]):S[c][i],{ist:v}));if(c==='buch'){dlgBuch(i);render();return}if(c==='ausg'){dlgAusg(i);render();return}$('#dlg').close();render()})}
 function vorschlaege(){const A=S.anlaesse[cur];if(!A)return[];const cs=cardStats(cur),L=[],gi=bedOf(cur).flatMap(b=>giftsOf(b.id)).filter(g=>byMe(g)&&g.status==='idee');
   if(cs.offen)L.push({k:'karten',t:cs.offen+(cs.offen===1?' Karte':' Karten')+' kaufen',fr:frist(A,'kartenbis',5)});
   if(gi.length)L.push({k:'bestellen',t:gi.length+(gi.length===1?' Geschenk':' Geschenke')+' bestellen: '+gi.map(g=>g.titel||'Geschenk').join(', '),fr:frist(A,'bestellbis',7)});
@@ -548,6 +774,7 @@ function dlgQuick(id){const b=S.bed[id];if(!b)return;const B=esc(id);
   <div class="f" style="justify-content:space-between;margin-top:14px"><button class="o" data-act="bed" data-v="${B}">Details …</button><button class="b" data-act="close">Fertig</button></div>`);}
 function dlgQG(id){const b=S.bed[id];if(!b)return;const pre=!giftsOf(id).some(isMine)&&b.wunsch?b.wunsch:'';
   openDlg('Geschenk für '+pname(b),`<form id="qgf"><label style="display:flex;flex-direction:column;font-size:13px;color:var(--mu);gap:4px">Was?<input id="qgt" value="${esc(pre)}" placeholder="z. B. Buch, Gutschein, Parfum" enterkeyhint="done" style="font-size:16px"></label>
+  ${(()=>{const fr=Object.values(S.bed).filter(x=>x.person===b.person&&x.anlass!==b.anlass).flatMap(x=>giftsOf(x.id).filter(isMine).map(g=>esc(g.titel||'Geschenk')+' ('+esc((S.anlaesse[x.anlass]||{}).name||'')+')'));return fr.length?`<div class="mu" style="margin-top:6px">Früher geschenkt: ${fr.slice(-4).join(', ')}</div>`:''})()}
   <label style="display:flex;flex-direction:column;font-size:13px;color:var(--mu);gap:4px;margin-top:10px">Preis € (optional)<input id="qgp" type="number" inputmode="decimal" min="0" step="0.01" style="font-size:16px;width:140px"></label>
   <div class="f" style="justify-content:space-between;margin-top:16px"><button class="o" type="button" data-act="qgdet" data-v="${esc(id)}">Details …</button><button class="b" type="submit">Fertig</button></div></form>`);
   const f=$('#qgf');f.addEventListener('submit',ev=>{ev.preventDefault();const g=qgSave(id);if(!g)return;if(qgBack===id){qgBack=null;openSec='';openGift=null;dlgBed(id)}else $('#dlg').close()});setTimeout(()=>{const t=$('#qgt');t&&t.focus()},50);}
@@ -556,6 +783,7 @@ function qgSave(id){const b=S.bed[id],t=(($('#qgt')||{}).value||'').trim();if(!b
 function dlgGQ(gid){const g=S.gesch[gid];if(!g)return;const G=esc(gid),b=S.bed[g.bed]||{};
   openDlg(g.titel||'Geschenk',`<div class="mu" style="margin-bottom:8px">für ${esc(pname(b))}${cost(g)?' · '+eur(cost(g)):''}</div>
   ${byMe(g)?`<div class="qg">${Object.entries(SHORT).map(([k,v])=>`<button class="${g.status===k?'b on':'o'}" data-act="gset" data-v="${G}" data-x="${k}">${v}</button>`).join('')}</div>`:`<div class="mu">Wird besorgt von ${esc(pn(norm(g).besorger))}.</div>`}
+  ${byMe(g)?`<div style="margin-top:10px">${ladenRow('gesch',gid,g.laden)}${belegBlock('gesch',gid)}</div>`:''}
   <div class="f" style="justify-content:space-between;margin-top:14px"><button class="o" data-act="gsearch" data-v="${G}">📧 Mail</button><button class="o" data-act="bed" data-v="${esc(g.bed)}">Details …</button><button class="b" data-act="close">Fertig</button></div>`);}
 function dlgKQ(id){const b=S.bed[id];if(!b)return;const B=esc(id);
   openDlg((GICON[b.kanal]||'Gruß')+' für '+pname(b),`<div class="qg">${Object.entries(GST).map(([k,v])=>`<button class="${(b.gstat||'offen')===k?'b on':'o'}" data-act="kset" data-v="${B}" data-x="${k}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}<button class="o" data-act="qk" data-v="${B}">Art ändern</button></div>
@@ -583,42 +811,53 @@ function todos(){
     if(b.gmod==='offen'||b.kanal==='offen')add(1,n+': '+(b.gmod==='offen'&&b.kanal==='offen'?'Geschenk und Gruß':b.gmod==='offen'?'Geschenk':'Gruß')+' festlegen','bed',b.id);
     if(b.gmod==='ja'&&!mine.length){
       const q=wa(p.tel,'Hallo '+n+', was wünschst du dir zu '+A.name+'?');
-      if(w==='offen')add(2,n+': Wunsch erfragen','bed',b.id,'',q,'per WhatsApp fragen',[B('Habe gefragt','bed',b.id,'wstat','gefragt'),B('kein Wunsch','bed',b.id,'wstat','keiner')]);
+      if(w==='offen')add(2,n+': Wunsch erfragen','bed',b.id,'',q,'per WhatsApp fragen',[B('Gefragt?','bed',b.id,'wstat','gefragt'),B('Kein Wunsch?','bed',b.id,'wstat','keiner')]);
       else if(w==='gefragt'){const dd=b.wdat?-daysTo(b.wdat):0;
-        if(dd>=3)add(2,n+': nachhaken – keine Antwort seit '+fd(b.wdat),'bed',b.id,'',q,'nochmal fragen',[B('kein Wunsch','bed',b.id,'wstat','keiner')]);
-        else add(8,n+': Antwort auf Wunschfrage abwarten'+(b.wdat?' (gefragt am '+fd(b.wdat)+')':''),'bed',b.id,'','','',[B('kein Wunsch','bed',b.id,'wstat','keiner')])}
+        if(dd>=3)add(2,n+': nachhaken – keine Antwort seit '+fd(b.wdat),'bed',b.id,'',q,'nochmal fragen',[B('Kein Wunsch?','bed',b.id,'wstat','keiner')]);
+        else add(8,n+': Antwort auf Wunschfrage abwarten'+(b.wdat?' (gefragt am '+fd(b.wdat)+')':''),'bed',b.id,'','','',[B('Kein Wunsch?','bed',b.id,'wstat','keiner')])}
       else if(w==='keiner'&&!b.wunsch)add(2,n+': kein Wunsch – eigene Idee eintragen','bed',b.id,bb);
       else if(b.wunsch)add(2,n+': '+(w==='keiner'?'Idee':'Wunsch')+' „'+b.wunsch+'“ als Geschenk anlegen','bed',b.id,bb,'','',[{l:'Anlegen',act:'wun2g',v:b.id}]);
       else add(2,n+': Wunsch eintragen','bed',b.id);
     }
     gs.filter(byMe).forEach(g=>{const t='„'+(g.titel||'Geschenk')+'“';
-      if(g.status==='idee')add(3,n+': '+t+' bestellen','bed',b.id,bb,g.link&&safeUrl(g.link),'zum Shop',[B('Habe bestellt','gesch',g.id,'status','bestellt'),{l:'📧 Bestellmail',act:'gsearch',v:g.id}]);
-      else if(g.status==='bestellt'||g.status==='versandt')add(5,n+': '+t+' ist unterwegs','bed',b.id,'',safeUrl(g.track),'Sendung verfolgen',[B('Ist angekommen','gesch',g.id,'status','geliefert'),{l:'📧 Versandmail',act:'gsearch',v:g.id}]);
-      else if(g.status==='geliefert')add(4,n+': '+t+' verpacken','bed',b.id,A.datum,'','',[B('Ist verpackt','gesch',g.id,'status','verpackt')])});
-    if(b.kanal==='karte'&&b.gstat!=='verschickt')add(4,n+': Karte '+(b.gstat==='geschrieben'?'verschicken':'schreiben'),'bed',b.id,kb,'','',[b.gstat==='geschrieben'?B('Verschickt','bed',b.id,'gstat','verschickt'):B('Geschrieben','bed',b.id,'gstat','geschrieben')]);
-    if(['whatsapp','email','anruf'].includes(b.kanal)&&b.gstat!=='verschickt')add(6,n+': '+KANAL[b.kanal]+' zum Anlass','bed',b.id,A.datum,b.kanal==='whatsapp'?wa(p.tel,''):'','WhatsApp öffnen',[B('Erledigt','bed',b.id,'gstat','verschickt')]);
+      if(g.status==='idee')add(3,n+': '+t+' bestellen','bed',b.id,bb,g.link&&safeUrl(g.link),'zum Shop',[B('Bestellt?','gesch',g.id,'status','bestellt'),{l:'📧 Bestellmail',act:'gsearch',v:g.id}]);
+      else if(g.status==='bestellt'||g.status==='versandt')add(5,n+': '+t+' ist unterwegs','bed',b.id,'',safeUrl(g.track),'Sendung verfolgen',[B('Angekommen?','gesch',g.id,'status','geliefert'),{l:'📧 Versandmail',act:'gsearch',v:g.id}]);
+      else if(g.status==='geliefert')add(4,n+': '+t+' verpacken','bed',b.id,A.datum,'','',[B('Verpackt?','gesch',g.id,'status','verpackt')])});
+    if(b.kanal==='karte'&&b.gstat!=='verschickt')add(4,n+': Karte '+(b.gstat==='geschrieben'?'verschicken':'schreiben'),'bed',b.id,kb,'','',[b.gstat==='geschrieben'?B('Verschickt?','bed',b.id,'gstat','verschickt'):B('Geschrieben?','bed',b.id,'gstat','geschrieben')]);
+    if(['whatsapp','email','anruf'].includes(b.kanal)&&b.gstat!=='verschickt')add(6,n+': '+KANAL[b.kanal]+' zum Anlass','bed',b.id,A.datum,b.kanal==='whatsapp'?wa(p.tel,''):'','WhatsApp öffnen',[B('Erledigt?','bed',b.id,'gstat','verschickt')]);
   });
-  aufgOf(cur).filter(x=>x.status!=='erledigt'&&(x.wer==='ich'||(x.frist&&daysTo(x.frist)<0))).forEach(x=>add(3,(x.wer==='ich'?'Aufgabe: ':pn(x.wer)+' (überfällig): ')+x.titel,'aufg',x.id,x.frist,'','',[B('Erledigt','aufg',x.id,'status','erledigt')]));
+  aufgOf(cur).filter(x=>x.status!=='erledigt'&&(x.wer==='ich'||(x.frist&&daysTo(x.frist)<0))).forEach(x=>add(3,(x.wer==='ich'?'Aufgabe: ':pn(x.wer)+' (überfällig): ')+x.titel,'aufg',x.id,x.frist,'','',[B('Erledigt?','aufg',x.id,'status','erledigt')]));
   const by={};posten().filter(x=>!x.bez&&anl(x.g)===cur).forEach(x=>by[x.wer]=(by[x.wer]||0)+x.r*x.amt);
   Object.entries(by).forEach(([k,v])=>{if(v>0.004)add(7,pn(k)+' schuldet mir '+eur(v),'tab','geld');else if(v<-0.004)add(7,'Ich schulde '+pn(k)+' '+eur(-v),'tab','geld')});
+  if(themeOf(A)==='trip'){const bs=buchOf(cur);
+    if(!bs.some(x=>x.typ==='unterkunft'))add(2,'Unterkunft buchen','tab','reise',A.datum);
+    if(!bs.some(x=>x.typ==='anreise'))add(2,'Anreise klären (Bahn / Flug / Auto)','tab','reise',A.datum);
+    bs.forEach(x=>{const n=(BT[x.typ]||BT.aktivitaet)[0]+' '+(x.titel||(BT[x.typ]||BT.aktivitaet)[1]);
+      if(x.storno&&x.status!=='bezahlt'&&daysTo(x.storno)!==null&&daysTo(x.storno)>=0&&daysTo(x.storno)<=7)add(1,n+': kostenlos stornierbar nur noch bis '+fd(x.storno),'buch',x.id,x.storno);
+      if((!x.status||x.status==='offen')&&(x.wer||'ich')==='ich')add(3,'Buchen: '+n,'buch',x.id,x.von,'','',[B('Reserviert?','buch',x.id,'status','reserviert')]);
+      else if((!x.status||x.status==='offen'))add(5,pn(x.wer)+' bucht: '+n,'buch',x.id,x.von);
+      if(x.status==='reserviert'&&cost(x)&&(x.zahlt||'ich')==='ich')add(4,'Bezahlen: '+n+' ('+eur(cost(x))+')','buch',x.id,x.von,'','',[B('Bezahlt?','buch',x.id,'status','bezahlt')])});
+    kasse(cur).tr.filter(t=>!t.ok&&(t.von==='ich'||t.an==='ich')).forEach(t=>add(7,'Reisekasse: '+(t.von==='ich'?'Ich → '+pn(t.an):pn(t.von)+' → mich')+' '+eur(t.amt),'tab','reise'))}
   T.forEach(t=>t.late=!!(t.fr&&daysTo(t.fr)<0));
   return T.sort((a,b)=>(b.late-a.late)||(a.prio-b.prio)||(a.fr||'9').localeCompare(b.fr||'9'));
 }
 function todoCard(){
   const td=todos(),sh=showAll?td:td.slice(0,5);
-  return `<div class="card"><h3>Als Nächstes (${td.length})</h3>${td.length?sh.map(t=>`<div class="row" data-act="${t.act}" data-v="${esc(t.v)}"><span class="dot ${t.late?'rot':'gelb'}"></span><div class="grow"><div>${esc(t.txt)}</div>${t.fr?`<div class="mu"${t.late?' style="color:var(--rot)"':''}>${t.late?'überfällig seit ':'bis '}${fd(t.fr)}</div>`:''}${t.link||t.btns.length?`<div style="margin:2px 0 0">${t.link?`<a href="${esc(t.link)}" target="_blank" rel="noopener">${esc(t.lt)}</a>`:''}${t.btns.map(x=>x.act?`<button class="lk" data-act="${x.act}" data-v="${esc(x.v)}">${esc(x.l)}</button>`:`<button class="lk" data-act="adv" data-c="${x.c}" data-i="${esc(x.i)}" data-f="${x.f}" data-x="${esc(x.x)}">${esc(x.l)}</button>`).join('')}</div>`:''}</div></div>`).join(''):'<div class="mu">Nichts mehr offen – alle bedacht.</div>'}
+  return `<div class="card"><h3>Als Nächstes (${td.length})</h3>${td.length?sh.map(t=>`<div class="row" data-act="${t.act}" data-v="${esc(t.v)}"><span class="dot ${t.late?'rot':'gelb'}"></span><div class="grow"><div>${esc(t.txt)}</div>${t.fr?`<div class="mu"${t.late?' style="color:var(--rot)"':''}>${t.late?'überfällig seit ':'bis '}${fd(t.fr)}</div>`:''}${t.link||t.btns.length?`<div style="margin:2px 0 0">${t.link?`<a href="${esc(t.link)}" target="_blank" rel="noopener">${esc(t.lt)}</a>`:''}${t.btns.map(x=>x.act?`<button class="lk" data-act="${x.act}" data-v="${esc(x.v)}">${esc(x.l)}</button>`:cq(x.l,x.c+'|'+x.i+'|'+x.f+'|'+x.x)).join('')}</div>`:''}</div></div>`).join(''):'<div class="mu">Nichts mehr offen – alle bedacht.</div>'}
   ${td.length>5&&!showAll?'<button class="o" data-act="more">Alle '+td.length+' anzeigen</button>':''}</div>`;
 }
-function vPersonen(){
+function vPersonen(){return vPersonen0()+ladenCard()}
+function vPersonen0(){
   const l=Object.values(S.personen).sort((x,y)=>x.name.localeCompare(y.name));
   return `<div class="card"><h3>Neue Person</h3><div class="f"><input id="pn" placeholder="Name"><select id="pk">${Object.entries(KANAL).map(([k,v])=>`<option value="${k}">${k==='offen'?'Standard-Gruß':v}</option>`).join('')}</select><select id="pg"><option value="offen">Standard-Geschenk</option><option value="ja">Geschenk: Ja</option><option value="keins">Kein Geschenk</option></select><button class="b" data-act="addp">Anlegen</button></div></div>
   <div class="card"><h3>Personen (${l.length})</h3>${l.map(p=>`<div class="row" data-act="editp" data-v="${esc(p.id)}"><div class="grow"><div>${esc(p.name)}</div><div class="mu">${esc([p.tel,p.adr,p.kanal&&p.kanal!=='offen'?'Gruß: '+KANAL[p.kanal]:'',p.gstd==='ja'?'Geschenk: Ja':p.gstd==='keins'?'Kein Geschenk':''].filter(Boolean).join(' · '))}</div></div></div>`).join('')||'<div class="mu">Noch keine Personen.</div>'}</div>`;
 }
 function vAnlaesse(){
-  const l=Object.values(S.anlaesse).sort((x,y)=>(x.datum||'').localeCompare(y.datum||''));
+  const all=Object.values(S.anlaesse).sort((x,y)=>(x.datum||'').localeCompare(y.datum||'')),l=all.filter(a=>!a.arch),ar=all.filter(a=>a.arch);
   return `<div class="card"><h3>Neuer Anlass</h3><div class="f"><label>Name<input id="an" placeholder="z. B. Weihnachten 2026"></label><label>Datum des Anlasses<input id="ad" type="date"></label><label>Gesamtbudget €<input id="ab" type="number" min="0" style="width:120px"></label><button class="b" data-act="adda">Anlegen</button></div></div>
-  <div class="card"><h3>Anlässe</h3>${l.map(a=>`<div class="row" data-act="edita" data-v="${esc(a.id)}"><div class="grow"><div>${esc(a.name)}${a.id===cur?' <span class="mu">(aktiv)</span>':''}</div><div class="mu">${esc([a.datum?new Date(a.datum+'T00:00:00').toLocaleDateString('de-DE'):'',a.budget?'Budget '+eur(a.budget):'',bedOf(a.id).length+' Personen'].filter(Boolean).join(' · '))}</div></div></div>`).join('')||'<div class="mu">Noch keine Anlässe.</div>'}</div>`;
+  <div class="card"><h3>Anlässe</h3>${l.map(a=>`<div class="row" data-act="edita" data-v="${esc(a.id)}"><div class="grow"><div>${esc(a.name)}${a.id===cur?' <span class="mu">(aktiv)</span>':''}</div><div class="mu">${esc([a.datum?new Date(a.datum+'T00:00:00').toLocaleDateString('de-DE'):'',a.budget?'Budget '+eur(a.budget):'',bedOf(a.id).length+' Personen'].filter(Boolean).join(' · '))}</div></div></div>`).join('')||'<div class="mu">Noch keine Anlässe.</div>'}</div>${ar.length?`<details class="card"><summary><h3>🗄 Archiv (${ar.length})</h3> <span class="mu">anzeigen</span></summary>${ar.map(a=>`<div class="row" data-act="edita" data-v="${esc(a.id)}"><div class="grow"><div>${esc(a.name)}</div><div class="mu">${a.datum?fd(a.datum):''} · archiviert</div></div></div>`).join('')}</details>`:''}`;
 }
+
 
 /* ---------- Dialoge ---------- */
 function openDlg(title,body){const d=$('#dlg');d.innerHTML=`<div class="hd"><span>${esc(title)}</span><button data-act="close">×</button></div><div class="bd">${body}</div>`;if(!d.open)d.showModal()}
@@ -660,16 +899,18 @@ function dlgA(id){
   <label>Datum<input type="date" value="${esc(a.datum||'')}" data-c="anlaesse" data-i="${esc(id)}" data-f="datum"></label>
   <label>Gesamtbudget €<input type="number" min="0" value="${esc(a.budget||'')}" data-c="anlaesse" data-i="${esc(id)}" data-f="budget" style="width:120px"></label></div>
   <div class="f"><label>Design<select data-c="anlaesse" data-i="${esc(id)}" data-f="design">${opts(DES,a.design||'auto')}</select></label><span class="mu">jetzt: ${THEMES[themeOf(a)].n}</span></div>
-  <div class="f"><label>Bestellen bis<input type="date" value="${esc(frist(a,'bestellbis',7))}" data-c="anlaesse" data-i="${esc(id)}" data-f="bestellbis"></label>
+  ${themeOf(a)==='trip'?`<div class="f"><label>Ziel<input value="${esc(a.ziel||'')}" placeholder="z. B. Wien" data-c="anlaesse" data-i="${esc(id)}" data-f="ziel"></label><label>Rückreise<input type="date" value="${esc(a.bis||'')}" data-c="anlaesse" data-i="${esc(id)}" data-f="bis"></label></div><div class="mu">„Datum“ ist der Tag der Abreise.</div>`:''}
+  <div class="f"${themeOf(a)==='trip'?' hidden':''}><label>Bestellen bis<input type="date" value="${esc(frist(a,'bestellbis',7))}" data-c="anlaesse" data-i="${esc(id)}" data-f="bestellbis"></label>
   <label>Karten verschicken bis<input type="date" value="${esc(frist(a,'kartenbis',5))}" data-c="anlaesse" data-i="${esc(id)}" data-f="kartenbis"></label></div>
   <div class="mu">Fristen werden automatisch vorgeschlagen (7 bzw. 5 Tage vor dem Anlass) und erscheinen unter „Was ist noch zu tun?“.</div>
-  <div class="f"><button class="o" data-act="aktiv" data-v="${esc(id)}">Im Cockpit anzeigen</button></div>
+  <div class="f">${a.arch?`<button class="b" data-act="unarch" data-v="${esc(id)}">Wieder aktivieren</button><button class="o" data-act="aktiv" data-v="${esc(id)}">Ansehen</button><button class="o" data-act="sumshare" data-v="${esc(id)}">Zusammenfassung teilen</button>`:`<button class="o" data-act="aktiv" data-v="${esc(id)}">In der Übersicht anzeigen</button><button class="o" data-act="archq" data-v="${esc(id)}">Abschließen &amp; archivieren</button>`}</div>
   ${andere.length?`<h3>Personen übernehmen</h3><div class="f"><select id="src">${andere.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select><button class="o" data-act="copy" data-v="${esc(id)}">Personen, Gruß-Weg und Budget übernehmen</button></div>`:''}
-  <div class="f" style="justify-content:space-between;margin-top:14px"><button class="d" data-act="dela" data-v="${esc(id)}">${armDel===id?'Wirklich löschen (inkl. Zuordnungen)?':'Anlass löschen'}</button><button class="b" data-act="close">Fertig</button></div>`);
+  <div class="f" style="justify-content:space-between;margin-top:14px"><button class="d" data-act="dela" data-v="${esc(id)}">${armDel===id?'Wirklich ALLES löschen?':'Endgültig löschen'}</button><button class="b" data-act="close">Fertig</button></div>`);
 }
 function newBed(anlass,pid,src){
   const p=S.personen[pid];if(!p||bedOf(anlass).some(b=>b.person===pid))return;
-  put('bed',{id:uid(),anlass,person:pid,kanal:(src&&src.kanal)||p.kanal||'offen',gstat:'offen',gmod:p.gstd||'offen',budget:(src&&src.budget)||''});
+  const trip=themeOf(S.anlaesse[anlass])==='trip';
+  put('bed',{id:uid(),anlass,person:pid,kanal:trip?'keiner':(src&&src.kanal)||p.kanal||'offen',gstat:'offen',gmod:trip?'keins':p.gstd||'offen',budget:(src&&src.budget)||''});
 }
 
 
@@ -758,7 +999,7 @@ document.addEventListener('click',ev=>{
   const t=ev.target.closest('[data-act],[data-tab]');if(!t)return;
   if(t.dataset.tab){tab=t.dataset.tab;render();return}
   const a=t.dataset.act,v=t.dataset.v,d=$('#dlg');
-  const keepArm=['delg','delbed','delp','dela','delaufg'].includes(a);if(!keepArm)armDel=null;
+  const keepArm=['delg','delbed','delp','dela','delaufg','ldel','bdel','buchdel','ausgdel'].includes(a);if(!keepArm)armDel=null;
   const arm=id=>{if(armDel!==id){armDel=id;return false}armDel=null;return true};
   switch(a){
     case 'tab':tab=v;render();break;
@@ -781,6 +1022,32 @@ document.addEventListener('click',ev=>{
     case 'adv1':{const x=S.aufg[v];if(!x)return;put('aufg',Object.assign({},norm(x),{status:t.dataset.x}));render();break}
     case 'newbes':dlgNewBes();break;
     case 'geldp':dlgGeldP(v);break;
+    case 'bm':bmode=t.dataset.x;try{localStorage.setItem('ab.bm',bmode)}catch(e){}render();break;
+    case 'lnew':dlgLaden(null);break;
+    case 'ledit':dlgLaden(v);break;
+    case 'ldel':if(arm(v)){drop('laeden',v);d.close();render()}else dlgLaden(v);break;
+    case 'bview':dlgBeleg(v);break;
+    case 'bsave':saveBeleg(v);break;
+    case 'bdel':if(arm(v)){delBeleg(v);d.close();render()}else dlgBeleg(v);break;
+    case 'bzip':zipAll();break;
+    case 'bf':bfilt=t.dataset.x;render();break;
+    case 'ocr':ocr(v);break;
+    case 'ocrok':{const b=S.belege[v],o=b&&belItem(b);if(o){put(b.c,Object.assign({},b.c==='gesch'||b.c==='aufg'?norm(o):o,{ist:String(t.dataset.x)}));toast('Betrag übernommen');}break}
+    case 'dirpick':window.showDirectoryPicker({mode:'readwrite'}).then(h=>IDB.put('__dir',h)).then(()=>toast('Belege-Ordner gespeichert.')).catch(()=>{});break;
+    case 'dirall':(async()=>{let n=0;for(const b of Object.values(S.belege).filter(b=>belAnl(b)===cur)){const x=await getBlob(b).catch(()=>null);if(x&&await saveToDir(b,x,true).catch(()=>false))n++}toast(n?n+' Belege in den Ordner geschrieben.':'Bitte zuerst in den Einstellungen einen Belege-Ordner wählen.')})();break;
+    case 'ared':dlgA(v);break;
+    case 'bnew':{const o={id:uid(),anlass:cur,typ:t.dataset.x,status:'offen',wer:'ich',zahlt:'ich',teil:'alle'};if(['unterkunft','mietwagen','anreise'].includes(o.typ)){const A=S.anlaesse[cur];o.von=A.datum||'';if(o.typ!=='anreise')o.bis=A.bis||''}put('buch',o);dlgBuch(o.id);setTimeout(()=>{const e=$('#dlg [data-f=titel]');e&&e.focus()},60);break}
+    case 'buch':dlgBuch(v);break;
+    case 'ausg':dlgAusg(v);break;
+    case 'anew':dlgAusgNew();break;
+    case 'anewd':{const o=aNewMk&&aNewMk();if(o)dlgAusg(o.id);break}
+    case 'buchdel':if(arm(v)){belOf('buch',v).forEach(b=>delBeleg(b.id));drop('buch',v);d.close();render()}else dlgBuch(v);break;
+    case 'ausgdel':if(arm(v)){belOf('ausg',v).forEach(b=>delBeleg(b.id));drop('ausg',v);d.close();render()}else dlgAusg(v);break;
+    case 'bpaste':{openDlg('Bestätigungsmail einfügen',`<div class="mu">Mail öffnen, Text markieren und kopieren, dann hier einfügen.</div><textarea id="bptx" rows="8" style="width:100%;font:inherit;font-size:16px;padding:7px;border:1px solid var(--ln);border-radius:6px;margin-top:6px"></textarea><div class="f" style="justify-content:space-between;margin-top:10px"><button class="o" data-act="buch" data-v="${esc(v)}">Abbrechen</button><button class="b" data-act="bptake" data-v="${esc(v)}">Übernehmen</button></div>`);
+      if(navigator.clipboard&&navigator.clipboard.readText)navigator.clipboard.readText().then(x=>{const e=$('#bptx');if(e&&!e.value&&x&&x.length>40)e.value=x}).catch(()=>{});break}
+    case 'bptake':{const x=S.buch[v];if(!x)break;const r=parseBooking($('#bptx').value),o=Object.assign({},x),got=[];Object.entries(r).forEach(([k,val])=>{if(val&&(!o[k]||(k==='typ'&&!o.titel)||(k==='status')))o[k]=val,got.push(k)});
+      if(o.nr&&(!o.status||o.status==='offen'))o.status='reserviert';put('buch',o);dlgBuch(v);toast(got.length?'Übernommen: '+got.length+' Angaben – bitte prüfen.':'Nichts erkannt – bitte von Hand eintragen.');break}
+    case 'tshare':case 'kshare':{const tx=a==='kshare'?kasseText(cur):standText(true,true,true);openDlg('Stand teilen',`<textarea id="sttx" rows="12" readonly style="width:100%;font:inherit;padding:7px;border:1px solid var(--ln);border-radius:6px">${esc(tx)}</textarea><div class="f" style="justify-content:flex-end;margin-top:10px"><a class="b" href="${esc(wa('',tx).replace('https://wa.me/','https://wa.me/'))}" target="_blank" rel="noopener" style="text-decoration:none">In WhatsApp teilen</a></div>`);break}
     case 'pf':pfilt=t.dataset.x;try{localStorage.setItem('ab.pf',pfilt)}catch(e){}render();break;
     case 'quick':dlgQuick(v);break;
     case 'qg':qgBack=null;dlgQG(v);break;
@@ -792,7 +1059,7 @@ document.addEventListener('click',ev=>{
     case 'setk':{const b=S.bed[v];if(!b)return;put('bed',Object.assign({},b,{kanal:t.dataset.x,gstat:b.kanal===t.dataset.x?b.gstat:'offen'}));d.close();render();break}
     case 'setg0':{const b=S.bed[v];if(!b)return;put('bed',Object.assign({},b,{gmod:'keins'}));d.close();render();break}
     case 'kset':{const b=S.bed[v];if(!b)return;put('bed',Object.assign({},b,{gstat:t.dataset.x}));d.close();render();break}
-    case 'gset':{const g=S.gesch[v];if(!g)return;put('gesch',Object.assign({},norm(g),{status:t.dataset.x}));d.close();render();break}
+    case 'gset':{const g=S.gesch[v];if(!g)return;put('gesch',Object.assign({},norm(g),{status:t.dataset.x}));if(t.dataset.x==='geliefert'&&g.laden&&g.status!=='geliefert'){dlgPaid('gesch',v);render();break}d.close();render();break}
     case 'padd':newBed(cur,v);render();break;
     case 'adv':{const c=t.dataset.c,i=t.dataset.i,f=t.dataset.f,x=t.dataset.x;if(!S[c][i])return;const o=Object.assign({},c==='gesch'||c==='aufg'?norm(S[c][i]):S[c][i]);o[f]=x;
       if(c==='bed'&&f==='wstat'){if(o.gmod==='offen')o.gmod='ja';if(x==='gefragt')o.wdat=iso(new Date())}put(c,o);render();break}
@@ -821,7 +1088,12 @@ document.addEventListener('click',ev=>{
     case 'delg':{const g=S.gesch[v];if(arm(v))drop('gesch',v);dlgBed(g.bed);break}
     case 'delbed':if(arm(v)){giftsOf(v).forEach(g=>drop('gesch',g.id));drop('bed',v);d.close();render()}else dlgBed(v);break;
     case 'delp':if(arm(v)){Object.values(S.bed).filter(b=>b.person===v).forEach(b=>{giftsOf(b.id).forEach(g=>drop('gesch',g.id));drop('bed',b.id)});drop('personen',v);d.close();render()}else dlgP(v);break;
-    case 'dela':if(arm(v)){bedOf(v).forEach(b=>{giftsOf(b.id).forEach(g=>drop('gesch',g.id));drop('bed',b.id)});drop('anlaesse',v);d.close();render()}else dlgA(v);break;
+    case 'dela':if(arm(v)){delAnlass(v);d.close();render()}else dlgA(v);break;
+    case 'archq':dlgArch(v);break;
+    case 'arch':{const A=S.anlaesse[v];put('anlaesse',Object.assign({},A,{arch:true}));if(cur===v){cur=null;LS.del('ab.cur')}d.close();render();break}
+    case 'unarch':{const A=S.anlaesse[v];put('anlaesse',Object.assign({},A,{arch:false,archAsk:true}));cur=v;LS.set('ab.cur',v);tab='cockpit';d.close();render();break}
+    case 'archlater':{const A=S.anlaesse[v];put('anlaesse',Object.assign({},A,{archAsk:true}));render();break}
+    case 'sumshare':{const old=cur;cur=v;const tx=standText(true,true,true);cur=old;openDlg('Zusammenfassung',`<textarea id="sttx" rows="12" readonly style="width:100%;font:inherit;padding:7px;border:1px solid var(--bd);border-radius:4px">${esc(tx)}</textarea><div class="f">${navigator.share?'<button class="b" data-act="sharest">Teilen …</button>':''}<button class="o" data-act="cpst">Text kopieren</button><button class="o" data-act="close">Schließen</button></div>`);break}
     case 'aktiv':cur=v;try{localStorage.setItem('ab.cur',cur)}catch(e){}tab='cockpit';d.close();render();break;
     case 'adds':case 'rms':{const c=t.dataset.c||'gesch',o=norm(S[c][v]);let s=o.schenker.slice();
       if(a==='adds')s.push({p:Object.keys(S.personen)[0]||'ich',w:'0',bez:false});else s.splice(Number(t.dataset.x),1);
@@ -846,21 +1118,36 @@ document.addEventListener('click',ev=>{
 document.addEventListener('input',ev=>{const t=ev.target;if(t.id&&/^m[nv]\d+$/.test(t.id)){mSync();const e=$('#msum');if(e)e.textContent=fmtE(mRows.reduce((a,r)=>a+r.n*r.w,0))}});
 document.addEventListener('change',ev=>{
   const t=ev.target;
+  if(t.dataset.kq){const A=S.anlaesse[cur];if(A){const e=Object.assign({},A.erl||{});if(t.checked)e[t.dataset.kq]=iso(new Date());else delete e[t.dataset.kq];put('anlaesse',Object.assign({},A,{erl:e}))}render();return}
+  if(t.dataset.q){const[c,i,f,v]=t.dataset.q.split('|');
+    if(c==='ausgl'){posten().filter(x=>x.wer===i&&!x.bez).forEach(x=>{const o=norm(S[x.c][x.g.id]);put(x.c,Object.assign({},o,{schenker:o.schenker.map((s2,j)=>j===x.i?Object.assign({},s2,{bez:true}):s2)}))});render();return}
+    if(!S[c]||!S[c][i])return;const o=Object.assign({},c==='gesch'||c==='aufg'?norm(S[c][i]):S[c][i]);o[f]=v;
+    if(c==='bed'&&f==='wstat'){if(o.gmod==='offen')o.gmod='ja';if(v==='gefragt')o.wdat=iso(new Date())}
+    put(c,o);if(c==='buch'&&$('#dlg').open&&$('#dlg [data-act=buchdel]')){dlgBuch(i);render();return}if((c==='gesch'&&v==='geliefert'&&(o.laden||(tab==='besorg'&&bmode==='unterwegs')))||(c==='aufg'&&v==='erledigt'&&(o.laden||o.plan))){dlgPaid(c,i);return}render();return}
   if(t.dataset.dabei){const pid=t.dataset.dabei,b=bedOf(cur).find(x=>x.person===pid);
     if(t.checked)newBed(cur,pid);else if(b){if(giftsOf(b.id).length){t.checked=true;t.closest('.row').querySelector('.mu')&&(t.closest('.row').querySelector('.mu').textContent='Erst die Geschenke dieser Person löschen.');return}drop('bed',b.id)}
     render();return}
   if(t.id&&/^m[nwv]\d+$/.test(t.id)){mSync();if(/^mw/.test(t.id))dlgMarken(mFor);else{const e=$('#msum');if(e)e.textContent=fmtE(mRows.reduce((a,r)=>a+r.n*r.w,0))}return}
+  if(t.dataset.bel&&t.files&&t.files[0]){const[c,i]=t.dataset.bel.split('|'),f=t.files[0];t.value='';const pv=$('#pbet')?$('#pbet').value:null,dl0=$('#dlg').open,gq0=inGQ();
+    addBeleg(c,i,f).then(b=>{if(!b)return;toast(b.typ==='pdf'?'PDF gespeichert':'Beleg gespeichert');if(pv!==null){dlgPaid(c,i);const e=$('#pbet');if(e)e.value=pv}else if(gq0)dlgGQ(i);else if(c==='buch')dlgBuch(i);else if(c==='ausg')dlgAusg(i);else if(dl0&&c==='gesch'){openGift=i;dlgBed(S.gesch[i].bed)}else if(dl0&&c==='aufg')dlgAufg(i);else render()});return}
+  if(t.id==='vis'){if(!t.checked){LS.set('ab.vis','0');return}if(!CFG.googleClientId){toast('Google ist noch nicht eingerichtet.');t.checked=false;return}
+    if(hasFile()&&tokOk()){LS.set('ab.vis','1');toast('Neue Belege landen im Drive-Ordner „Alle bedacht / Belege“.');return}
+    login(true,curScope()+' '+FSCOPE,'vis').then(()=>{if(hasFile()){LS.set('ab.vis','1');toast('Neue Belege landen im Drive-Ordner „Alle bedacht / Belege“.')}else toast('Zugriff nicht erteilt.');dlgSett()}).catch(()=>{toast('Anmeldung nicht abgeschlossen.');dlgSett()});return}
   if(t.id==='thm'){LS.set('ab.theme',t.checked?'on':'off');applyTheme();return}
   if(t.id&&t.id.startsWith('st_')){dlgStand();return}
   if(t.name==='md'){mode=t.value;LS.set('ab.mode',mode);if(mode==='drive')loadGis().then(initTC).catch(()=>{});setSync(mode==='drive'?(tokOk()?'busy':'login'):'lokal');if(mode==='drive')sync();dlgSett();return}
   if(t.dataset.act==='pick'){cur=t.value;try{localStorage.setItem('ab.cur',cur)}catch(e){}render();return}
   const c=t.dataset.c,i=t.dataset.i,f=t.dataset.f;if(!c||!S[c][i])return;
+  if(f==='laden'&&t.value==='__neu'){dlgLaden(null,[c,i,inGQ()]);return}
+  if((c==='buch'||c==='ausg')&&/^(mit|fest):/.test(f)){const[k,pid]=f.split(':'),o=Object.assign({},S[c][i]);if(k==='mit'){const st=new Set(o.mit||teiln(o.anlass));t.checked?st.add(pid):st.delete(pid);o.mit=[...st]}else o.fest=Object.assign({},o.fest,{[pid]:t.value});put(c,o);(c==='buch'?dlgBuch:dlgAusg)(i);return}
   let o;
   if(f.startsWith('s:')){const[,ix,k]=f.split(':');o=norm(S[c][i]);o=Object.assign({},o,{schenker:o.schenker.map((s,j)=>j==ix?Object.assign({},s,{[k]:t.type==='checkbox'?t.checked:t.value}):s)})}
   else{o=Object.assign({},c==='gesch'||c==='aufg'?norm(S[c][i]):S[c][i]);if(o[f]===t.value)return;o[f]=t.value;if(c==='bed'&&f==='wunsch'&&t.value){if(o.gmod==='offen')o.gmod='ja';if(ws(o)!=='keiner')o.wstat='genannt'}if(c==='bed'&&f==='wstat'){if(o.gmod==='offen')o.gmod='ja';if(t.value==='gefragt')o.wdat=iso(new Date())}}
   put(c,o);
   if(!$('#dlg').open){render();return}
   if(c&&t.dataset.f&&t.dataset.f.startsWith('s:')&&$('#dlg .hd span')&&!$('#dlg [data-act=gtake]')&&!$('#dlg .gift')&&!$('#dlg [data-act=delaufg]')){const k=posten().find(x=>x.g.id===i);if(k)dlgGeldP(k.wer);return}
+  if(c==='gesch'&&inGQ()){dlgGQ(i);return}
+  if(c==='buch'||c==='ausg'){if(t.tagName==='SELECT'||/^(ist|von|bis)$/.test(f))(c==='buch'?dlgBuch:dlgAusg)(i);else{const h=$('#dlg .hd span');if(f==='titel'&&h)h.textContent=t.value}return}
   if(c==='anlaesse'&&f==='design'){applyTheme();if($('#dlg').open)dlgA(i);return}
   if(c==='aufg'){if(t.tagName==='SELECT'||t.type==='checkbox'||/^(plan|ist)$/.test(f)||f.startsWith('s:'))dlgAufg(i)}
   else if(c==='bed'&&(f==='gmod'||f==='kanal'||f==='wunsch'||f==='wstat'))dlgBed(i);
