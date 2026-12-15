@@ -10,11 +10,18 @@
 <script src="config.js"></script>
 <title>Alle bedacht</title>
 <style>
-:root{--p:#1a73e8;--bg:#f1f3f4;--card:#fff;--tx:#202124;--mu:#5f6368;--rot:#d93025;--gelb:#f9ab00;--gruen:#1e8e3e;--bd:#dadce0}
+:root{--hbg:#fff;--htx:#202124;--ht2:#5f6368;--p:#1a73e8;--bg:#f1f3f4;--card:#fff;--tx:#202124;--mu:#5f6368;--rot:#d93025;--gelb:#f9ab00;--gruen:#1e8e3e;--bd:#dadce0}
 *{box-sizing:border-box}
 body{margin:0;font-family:Roboto,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--tx);font-size:15px}
-header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:#fff;padding:10px 16px;box-shadow:0 1px 3px rgba(0,0,0,.15);position:sticky;top:0;z-index:5}
-.brand b{font-size:18px;display:block}.brand small{color:var(--mu)}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:var(--hbg);overflow:hidden;padding:10px 16px;box-shadow:0 1px 3px rgba(0,0,0,.15);position:sticky;top:0;z-index:5}
+.brand b{font-size:18px;display:block;color:var(--htx)}.brand small{color:var(--ht2)}
+header>*{position:relative;z-index:1}header::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:0}
+.tlogo{width:44px;height:44px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:26px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+body[data-theme=xmas] header::before{background-image:radial-gradient(2px 2px at 12px 18px,#fff 99%,transparent),radial-gradient(1.5px 1.5px at 64px 6px,#fff 99%,transparent),radial-gradient(2.5px 2.5px at 96px 40px,#fff 99%,transparent),radial-gradient(1.5px 1.5px at 38px 50px,#fff 99%,transparent);background-size:120px 64px;opacity:.85;animation:abSnow 7s linear infinite}
+body[data-theme=easter] header::before{background-image:radial-gradient(ellipse 5px 7px at 18px 16px,#f8bbd0 98%,transparent),radial-gradient(ellipse 5px 7px at 62px 44px,#b3e5fc 98%,transparent),radial-gradient(ellipse 5px 7px at 104px 20px,#c5e1a5 98%,transparent),radial-gradient(ellipse 5px 7px at 140px 50px,#ffe082 98%,transparent);background-size:160px 64px;opacity:.9}
+body[data-theme=bday] header::before{background-image:radial-gradient(3px 3px at 14px 14px,#ffd54f 99%,transparent),radial-gradient(3px 3px at 56px 46px,#4fc3f7 99%,transparent),radial-gradient(2.5px 2.5px at 92px 22px,#f48fb1 99%,transparent),radial-gradient(3px 3px at 128px 52px,#aed581 99%,transparent);background-size:150px 64px;opacity:.9}
+@keyframes abSnow{from{background-position:0 0}to{background-position:20px 64px}}
+@media (prefers-reduced-motion:reduce){header::before{animation:none!important}}
 .logo svg,.logo img{width:44px;height:44px;display:block;border-radius:50%;object-fit:cover}
 nav{display:flex;overflow-x:auto;background:#fff;border-bottom:1px solid var(--bd)}
 nav button{flex:1 0 auto;border:0;background:none;padding:12px;font:inherit;color:var(--mu);cursor:pointer;border-bottom:3px solid transparent}
@@ -55,6 +62,7 @@ input[type=checkbox]{width:22px;height:22px;flex:none}
 .st{font-size:13px;background:var(--bg);border-radius:12px;padding:2px 10px;white-space:nowrap}.st.ok{background:#e6f4ea;color:var(--gruen)}
 .lk{background:none;border:0;color:var(--p);font:inherit;font-size:14px;padding:2px 0;cursor:pointer}.lk+.lk,.f a+.lk{margin-left:14px}
 .fc{border:1px solid var(--bd);background:#fff;color:var(--tx);border-radius:14px;padding:3px 10px;font-size:13px;cursor:pointer}.fc.on{background:var(--p);color:#fff;border-color:var(--p)}
+.acc{border-bottom:1px solid var(--bd);padding:10px 0}
 .r3{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0 2px;cursor:pointer}.r3>span:first-child{min-width:0}.r3>span:last-child{min-width:62px;text-align:right;font-size:14px}
 .rl{padding:0 0 8px;border-bottom:1px solid var(--bd)}.rl:last-child{border-bottom:0}.sub{color:var(--mu);font-size:13px}
 details.card>summary{cursor:pointer;list-style:none}details.card>summary::-webkit-details-marker{display:none}details.card>summary h3{display:inline}
@@ -89,6 +97,12 @@ const KANAL={offen:'? bitte wählen',karte:'Karte',whatsapp:'WhatsApp',email:'E-
 const GSTAT={offen:'offen',geschrieben:'geschrieben',verschickt:'verschickt'};
 const GSHORT={offen:'🎁 ? wählen',ja:'🎁 Geschenk',keins:'🎁 kein Geschenk'},KSHORT={offen:'✉ ? wählen',karte:'✉ Karte',whatsapp:'✉ WhatsApp',email:'✉ E-Mail',anruf:'✉ Anruf',keiner:'✉ kein Gruß'};
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const THEMES={std:{n:'Standard',p:'#1a73e8',hbg:'#fff',htx:'#202124',ht2:'#5f6368',logo:'',cd:''},xmas:{n:'Weihnachten',p:'#1b5e20',hbg:'#1b5e20',htx:'#f2c14e',ht2:'#e8f5e9',logo:'🎄',cd:'bis Heiligabend'},easter:{n:'Ostern',p:'#558b2f',hbg:'#fff6d5',htx:'#33691e',ht2:'#6d7c3b',logo:'🐣',cd:'bis Ostern'},bday:{n:'Geburtstag',p:'#8e24aa',hbg:'#8e24aa',htx:'#fff',ht2:'#f3e5f5',logo:'🎂',cd:'bis zum Geburtstag'}};
+const DES={auto:'Automatisch (nach Name)',xmas:'Weihnachten',easter:'Ostern',bday:'Geburtstag',std:'Standard'};
+let DEFLOGO='';
+function themeOf(A){if(!A||LS.get('ab.theme')==='off')return 'std';if(A.design&&A.design!=='auto'&&THEMES[A.design])return A.design;const n=(A.name||'').toLowerCase();return /weihnacht|advent|nikolaus|christ|xmas/.test(n)?'xmas':/oster/.test(n)?'easter':/geburt|geb\.|bday|birthday|jubil/.test(n)?'bday':'std'}
+function applyTheme(){const k=themeOf(S.anlaesse[cur]),T=THEMES[k],r=document.documentElement.style;r.setProperty('--p',T.p);r.setProperty('--hbg',T.hbg);r.setProperty('--htx',T.htx);r.setProperty('--ht2',T.ht2);document.body.dataset.theme=k;const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=k==='easter'?'#fff6d5':T.p;
+  const L=(S.einst.logo||{}).img,lg=$('#logo');if(!lg)return;if(!DEFLOGO)DEFLOGO=lg.innerHTML;if(L&&/^data:image\//.test(L))return;const want=T.logo?'<div class="tlogo">'+T.logo+'</div>':DEFLOGO;if(lg.innerHTML!==want)lg.innerHTML=want}
 let showAll=false,pfilt='alle';try{pfilt=localStorage.getItem('ab.pf')||'alle'}catch(e){}
 const PF={alle:['Alle',()=>true],geschenk:['🎁 Geschenk',b=>b.gmod==='ja'||giftsOf(b.id).some(isMine)],karte:['✉ nur Karte',b=>b.kanal==='karte'&&!(b.gmod==='ja'||giftsOf(b.id).some(isMine))],post:['📮 Karte per Post',b=>b.kanal==='karte'&&b.post!==false]};
 const UA=navigator.userAgent||'',ANDROID=/android/i.test(UA),TOUCH=ANDROID||/iphone|ipad|ipod|mobile/i.test(UA)||(navigator.maxTouchPoints>1&&/macintosh/i.test(UA))||!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
@@ -202,7 +216,7 @@ async function gOpen(gid,mid){
 }
 function gTake(gid){const p=gPrev;if(!p)return;const v=i=>(($('#'+i)||{}).value||'').trim();
   applyMail(gid,'',{subj:p.subj,body:p.body,from:p.from,link:p.link,date:p.date},{titel:v('pv_art'),link:v('pv_shop'),status:v('pv_stat'),bestnr:v('pv_best'),ist:v('pv_bet').replace(/\./g,'').replace(',','.'),nr:v('pv_nr'),track:v('pv_track')});
-  gPrev=null;gRes=null;dlgBed(S.gesch[gid].bed)}
+  gPrev=null;gRes=null;openGift=gid;dlgBed(S.gesch[gid].bed)}
 function setPrev(src,subj,from,body,link,date){gPrev={src,subj,from,body,link,date:date||Date.now(),r:parseMail('',{subj,body,from})}}
 function dlgGmail(gid){
   const g=S.gesch[gid];if(!g)return;const G=esc(gid);
@@ -258,7 +272,7 @@ function shareIn(){
   openDlg('Mail zuordnen',`<div class="mu" style="margin-bottom:8px">Zu welchem Geschenk gehört diese Mail?</div>${gs.map(g=>`<div class="row" data-act="pickmail" data-v="${esc(g.id)}"><div class="grow"><div>${esc(gInfo(g))}</div><div class="mu">${esc(((S.anlaesse[anl(g)]||{}).name||'')+' · '+STAT[g.status])}</div></div></div>`).join('')||'<div class="mu">Noch kein Geschenk angelegt, das Sie besorgen. Bitte zuerst eins anlegen.</div>'}
   <div class="f" style="justify-content:flex-end;margin-top:10px"><button class="o" data-act="close">Abbrechen</button></div>`);
 }
-const VER='2.9';
+const VER='3.0';
 document.addEventListener('submit',ev=>{if(ev.target.id!=='qaf')return;ev.preventDefault();const n=($('#qat')||{}).value.trim();if(!n)return;
   put('aufg',{id:uid(),anlass:cur,titel:n,wer:'ich',frist:'',status:'offen',notiz:'',plan:'',ist:'',teil:'prozent',besorger:'ich',schenker:[{p:'ich',w:'100',bez:false}]});render();setTimeout(()=>{const q=$('#qat');q&&q.focus()},30)});
 document.addEventListener('submit',ev=>{if(ev.target.id!=='qpf')return;ev.preventDefault();const n=($('#qp')||{}).value.trim();if(!n)return;
@@ -284,7 +298,8 @@ function dlgSett(msg){
   <div class="f">${tokOk()?'<button class="o" data-act="syncnow">Jetzt synchronisieren</button><button class="d" data-act="glogout">Abmelden</button>':'<button class="b" data-act="glogin">Mit Google anmelden</button>'}</div>`:''}
   ${msg||authMsg?`<div style="color:var(--rot)">${esc(msg||authMsg)}</div>`:''}
   <div class="mu" style="margin-top:12px">Bei Google Drive liegen die Daten in einer versteckten App-Datei in Ihrem eigenen Drive. Nur Sie und diese App haben Zugriff. Bei „Nur dieses Gerät“ verlassen die Daten das Gerät nie.<br><br><b style="font-weight:500">Falls Google „Zugriff blockiert“ meldet:</b> Der App-Betreiber muss (1) Ihre Gmail-Adresse als Testnutzer eintragen und (2) diese Weiterleitungsadresse bei Google hinterlegen: <span style="user-select:all;-webkit-user-select:all;word-break:break-all">${esc(REDIR())}</span><br><br>Gmail-Zugriff: ${hasGmail()?'erlaubt – Mails werden nur auf diesem Gerät gelesen, nichts wird weitergegeben':'nicht erteilt (wird beim ersten „In Gmail suchen“ angefragt)'}.</div>
-  <div class="f" style="justify-content:space-between;margin-top:14px"><span class="mu">Version 2.9 · 15.12.2026</span><button class="b" data-act="close">Fertig</button></div>`);
+  <h3 style="margin-top:12px">Darstellung</h3><div class="f"><label style="flex-direction:row;gap:6px;font-size:15px;color:var(--tx)"><input type="checkbox" id="thm"${LS.get('ab.theme')==='off'?'':' checked'}>Anlass-Designs (Weihnachten, Ostern, Geburtstag)</label></div>
+  <div class="f" style="justify-content:space-between;margin-top:14px"><span class="mu">Version 3.0 · 15.12.2026</span><button class="b" data-act="close">Fertig</button></div>`);
 }
 /* ---------- Logik ---------- */
 const bedOf=a=>Object.values(S.bed).filter(b=>b.anlass===a);
@@ -324,8 +339,10 @@ function daysTo(d){if(!d)return null;const t=new Date(d+'T00:00:00'),n=new Date(
 /* ---------- Ansichten ---------- */
 function render(){
   if(!ready)return;
+  if(!DEFLOGO){const lg=$('#logo');if(lg)DEFLOGO=lg.innerHTML}
   const L=(S.einst.logo||{}).img;const lg=$('#logo');if(L&&/^data:image\//.test(L)){if(!lg.querySelector('img')||lg.querySelector('img').src!==L){lg.innerHTML='';const im=new Image();im.src=L;im.alt='';lg.appendChild(im)}}
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  applyTheme();
   if(cur&&!S.anlaesse[cur])cur=null;
   if(!cur){const l=Object.values(S.anlaesse).sort((x,y)=>(x.datum||'').localeCompare(y.datum||''));cur=l.length?l[0].id:null}
   $('#app').innerHTML=({cockpit:vCockpit,aufg:vAufg,besorg:vBesorg,geld:vGeld,personen:vPersonen,anlaesse:vAnlaesse}[tab]||vCockpit)();
@@ -345,9 +362,9 @@ function vBesorg(){
   const zu=gs.filter(g=>byMe(g)&&g.status==='idee'),wu=bedOf(cur).filter(b=>b.wunsch&&!giftsOf(b.id).some(isMine)&&b.gmod!=='keins');
   const na=gs.filter(g=>byMe(g)&&(g.status==='bestellt'||g.status==='versandt')),ot=gs.filter(g=>!byMe(g)&&isMine(g));
   const er=gs.filter(g=>byMe(g)&&['geliefert','verpackt','verschenkt'].includes(g.status));
-  const zuH=zu.map(g=>r3('gq',g.id,g.titel||'Geschenk',fw(g)+' · '+fr(bb),'Idee',cost(g))+lks([lk('✓ bestellt','gset1',g.id,'bestellt'),lk('📧 Bestellmail','gsearch',g.id),safeUrl(g.link)?`<a class="lk" href="${esc(g.link)}" target="_blank" rel="noopener">Shop</a>`:''])).join('')
-    +wu.map(b=>r3('bed',b.id,(ws(b)==='keiner'?'Idee: ':'Wunsch: ')+b.wunsch,'für '+esc(pname(b)),'Wunsch','')+lks([lk('Als Geschenk anlegen','wun2g',b.id)])).join('');
-  const naH=na.map(g=>r3('gq',g.id,g.titel||'Geschenk',fw(g),SHORT[g.status],cost(g))+lks([lk('✓ da','gset1',g.id,'geliefert'),safeUrl(g.track)?`<a class="lk" href="${esc(g.track)}" target="_blank" rel="noopener">Sendung</a>`:'',lk('📧 Versandmail','gsearch',g.id)])).join('')
+  const zuH=zu.map(g=>r3('gq',g.id,g.titel||'Geschenk',fw(g)+' · '+fr(bb),'',cost(g))+lks([lk('Habe bestellt','gset1',g.id,'bestellt'),lk('📧 Bestellmail','gsearch',g.id),safeUrl(g.link)?`<a class="lk" href="${esc(g.link)}" target="_blank" rel="noopener">Shop</a>`:''])).join('')
+    +wu.map(b=>r3('bed',b.id,(ws(b)==='keiner'?'Idee: ':'Wunsch: ')+b.wunsch,'für '+esc(pname(b)),'','')+lks([lk('Als Geschenk anlegen','wun2g',b.id)])).join('');
+  const naH=na.map(g=>r3('gq',g.id,g.titel||'Geschenk',fw(g)+(g.status==='versandt'?' · unterwegs':' · bestellt'),'',cost(g))+lks([lk('Ist angekommen','gset1',g.id,'geliefert'),safeUrl(g.track)?`<a class="lk" href="${esc(g.track)}" target="_blank" rel="noopener">Sendung</a>`:'',lk('📧 Versandmail','gsearch',g.id)])).join('')
     +ot.map(g=>r3('gq',g.id,g.titel||'Geschenk',fw(g)+' · besorgt von '+esc(pn(norm(g).besorger)),'bei '+pn(norm(g).besorger),myShare(g))+lks([])).join('');
   const erH=er.map(g=>r3('gq',g.id,g.titel||'Geschenk',fw(g),SHORT[g.status],cost(g),1)+lks([])).join('');
   return `<div class="card"><div class="f" style="justify-content:space-between">${anlassSelect()}<button class="lk" data-act="newbes">+ Besorgung für andere</button></div></div>
@@ -363,8 +380,8 @@ function vGeld(){
   const ks=Object.keys(by).filter(k=>Math.abs(by[k])>0.004).sort((a,b)=>pn(a).localeCompare(pn(b)));
   const zahl=ks.filter(k=>by[k]<0),nach=ks.filter(k=>by[k]>0),er=l.filter(x=>x.bez);
   const cnt=(k,r)=>l.filter(x=>!x.bez&&x.wer===k&&x.r===r).length;
-  const zH=zahl.map(k=>r3('geldp',k,pn(k),cnt(k,-1)+' Posten · antippen für Einzelheiten','ich zahle',-by[k])+lks([lk('✓ bezahlt','ausgl',k)])).join('');
-  const nH=nach.map(k=>r3('geldp',k,pn(k),cnt(k,1)+' Posten · antippen für Einzelheiten','schuldet mir',by[k])+lks([lk('✓ erhalten','ausgl',k)])).join('');
+  const zH=zahl.map(k=>r3('geldp',k,pn(k),cnt(k,-1)+' Posten · antippen für Einzelheiten','ich zahle',-by[k])+lks([lk('Bezahlt','ausgl',k)])).join('');
+  const nH=nach.map(k=>r3('geldp',k,pn(k),cnt(k,1)+' Posten · antippen für Einzelheiten','schuldet mir',by[k])+lks([lk('Erhalten','ausgl',k)])).join('');
   const eH=er.map(x=>r3('geldp',x.wer,gInfo(x.g),esc(pn(x.wer))+' · '+(x.r>0?'an mich':'von mir'),'bezahlt',x.amt,1)+lks([])).join('');
   const tot=ks.reduce((a,k)=>a+by[k],0);
   return `<div class="card"><div class="banner ${tot>=0?'ok':'no'}" style="font-size:18px">Saldo: ${tot>=0?'+':''}${eur(tot)}</div><div class="mu">Plus = andere schulden mir · Minus = ich schulde</div></div>
@@ -387,7 +404,7 @@ function vAufg(){
   if(!cur)return vCockpit();
   const l=aufgOf(cur),srt=(x,y)=>(x.frist||'9').localeCompare(y.frist||'9');
   const zu=l.filter(x=>x.wer==='ich'&&x.status!=='erledigt').sort(srt),na=l.filter(x=>x.wer!=='ich'&&x.status!=='erledigt').sort(srt),er=l.filter(x=>x.status==='erledigt');
-  const row=(x,mid,ok)=>r3('aufg',x.id,x.titel,fr(x.frist),mid,cost(x),ok)+lks(ok?[]:[lk('✓ erledigt','adv1',x.id,'erledigt')]);
+  const row=(x,mid,ok)=>r3('aufg',x.id,x.titel,fr(x.frist),mid,cost(x),ok)+lks(ok?[]:[lk('Erledigt','adv1',x.id,'erledigt')]);
   return `<div class="card"><div class="f">${anlassSelect()}</div>
   <form id="qaf" class="f" style="margin-top:6px"><input id="qat" placeholder="+ Aufgabe, z. B. Torte abholen" enterkeyhint="done" style="flex:1"><button class="o sm" type="submit">Hinzufügen</button></form></div>
   ${sec('Zu tun',zu.length,zu.map(x=>row(x,x.status==='arbeit'?'in Arbeit':'')).join(''),'Nichts zu tun.')}
@@ -459,7 +476,7 @@ function vCockpit(){
   const dt=daysTo(A.datum);
   const ok=bs.length&&!n.rot;
   const frei=Object.values(S.personen).filter(p=>!bs.some(x=>x.b.person===p.id)).sort((x,y)=>x.name.localeCompare(y.name));
-  return `<div class="card"><div class="f">${anlassSelect()}${dt!==null?`<span class="mu">${dt>=0?'noch '+dt+' Tage':'vorbei'}</span>`:''}</div>
+  return `<div class="card"><div class="f">${anlassSelect()}${dt!==null?`<span class="mu">${(()=>{const T=THEMES[themeOf(A)];return dt>=0?(T.logo?T.logo+' ':'')+'noch '+dt+(dt===1?' Tag ':' Tage ')+(T.cd||''):'vorbei'})()}</span>`:''}</div>
   <div class="f" style="justify-content:space-between"><div class="banner ${ok?'ok':'no'}">Alle bedacht? ${ok?'✔ Ja':bs.length?'Noch nicht – '+n.rot+' offen':'Noch keine Personen'}</div><button class="b" data-act="stand">Stand teilen</button></div>
   <div class="mu" style="margin-top:4px">${bs.length} Personen · ${nb} nicht bestellt · ${unter} unterwegs</div>
   ${(()=>{const c=cardStats(cur);return c.n?`<div class="mu">✉ ${c.n} ${c.n===1?'Karte':'Karten'} · ${c.post} per Post = ${c.post} ${c.post===1?'Briefmarke':'Briefmarken'} · noch ${c.offen} zu schreiben</div>`:''})()}
@@ -533,7 +550,7 @@ function dlgQG(id){const b=S.bed[id];if(!b)return;const pre=!giftsOf(id).some(is
   openDlg('Geschenk für '+pname(b),`<form id="qgf"><label style="display:flex;flex-direction:column;font-size:13px;color:var(--mu);gap:4px">Was?<input id="qgt" value="${esc(pre)}" placeholder="z. B. Buch, Gutschein, Parfum" enterkeyhint="done" style="font-size:16px"></label>
   <label style="display:flex;flex-direction:column;font-size:13px;color:var(--mu);gap:4px;margin-top:10px">Preis € (optional)<input id="qgp" type="number" inputmode="decimal" min="0" step="0.01" style="font-size:16px;width:140px"></label>
   <div class="f" style="justify-content:space-between;margin-top:16px"><button class="o" type="button" data-act="qgdet" data-v="${esc(id)}">Details …</button><button class="b" type="submit">Fertig</button></div></form>`);
-  const f=$('#qgf');f.addEventListener('submit',ev=>{ev.preventDefault();if(qgSave(id))$('#dlg').close()});setTimeout(()=>{const t=$('#qgt');t&&t.focus()},50);}
+  const f=$('#qgf');f.addEventListener('submit',ev=>{ev.preventDefault();const g=qgSave(id);if(!g)return;if(qgBack===id){qgBack=null;openSec='';openGift=null;dlgBed(id)}else $('#dlg').close()});setTimeout(()=>{const t=$('#qgt');t&&t.focus()},50);}
 function qgSave(id){const b=S.bed[id],t=(($('#qgt')||{}).value||'').trim();if(!b||!t){const x=$('#qgt');if(x)x.focus();return null}
   if(b.gmod!=='ja')put('bed',Object.assign({},b,{gmod:'ja'}));const g={id:uid(),bed:id,titel:t,status:'idee',plan:(($('#qgp')||{}).value||''),ist:'',link:'',track:'',teil:'prozent',besorger:'ich',schenker:[{p:'ich',w:'100',bez:false}]};put('gesch',g);return g}
 function dlgGQ(gid){const g=S.gesch[gid];if(!g)return;const G=esc(gid),b=S.bed[g.bed]||{};
@@ -566,7 +583,7 @@ function todos(){
     if(b.gmod==='offen'||b.kanal==='offen')add(1,n+': '+(b.gmod==='offen'&&b.kanal==='offen'?'Geschenk und Gruß':b.gmod==='offen'?'Geschenk':'Gruß')+' festlegen','bed',b.id);
     if(b.gmod==='ja'&&!mine.length){
       const q=wa(p.tel,'Hallo '+n+', was wünschst du dir zu '+A.name+'?');
-      if(w==='offen')add(2,n+': Wunsch erfragen','bed',b.id,'',q,'per WhatsApp fragen',[B('✓ gefragt','bed',b.id,'wstat','gefragt'),B('kein Wunsch','bed',b.id,'wstat','keiner')]);
+      if(w==='offen')add(2,n+': Wunsch erfragen','bed',b.id,'',q,'per WhatsApp fragen',[B('Habe gefragt','bed',b.id,'wstat','gefragt'),B('kein Wunsch','bed',b.id,'wstat','keiner')]);
       else if(w==='gefragt'){const dd=b.wdat?-daysTo(b.wdat):0;
         if(dd>=3)add(2,n+': nachhaken – keine Antwort seit '+fd(b.wdat),'bed',b.id,'',q,'nochmal fragen',[B('kein Wunsch','bed',b.id,'wstat','keiner')]);
         else add(8,n+': Antwort auf Wunschfrage abwarten'+(b.wdat?' (gefragt am '+fd(b.wdat)+')':''),'bed',b.id,'','','',[B('kein Wunsch','bed',b.id,'wstat','keiner')])}
@@ -575,13 +592,13 @@ function todos(){
       else add(2,n+': Wunsch eintragen','bed',b.id);
     }
     gs.filter(byMe).forEach(g=>{const t='„'+(g.titel||'Geschenk')+'“';
-      if(g.status==='idee')add(3,n+': '+t+' bestellen','bed',b.id,bb,g.link&&safeUrl(g.link),'zum Shop',[B('✓ bestellt','gesch',g.id,'status','bestellt'),{l:'📧 Bestellmail',act:'gsearch',v:g.id}]);
-      else if(g.status==='bestellt'||g.status==='versandt')add(5,n+': '+t+' ist unterwegs','bed',b.id,'',safeUrl(g.track),'Sendung verfolgen',[B('✓ eingetroffen','gesch',g.id,'status','geliefert'),{l:'📧 Versandmail',act:'gsearch',v:g.id}]);
-      else if(g.status==='geliefert')add(4,n+': '+t+' verpacken','bed',b.id,A.datum,'','',[B('✓ verpackt','gesch',g.id,'status','verpackt')])});
-    if(b.kanal==='karte'&&b.gstat!=='verschickt')add(4,n+': Karte '+(b.gstat==='geschrieben'?'verschicken':'schreiben'),'bed',b.id,kb,'','',[b.gstat==='geschrieben'?B('✓ verschickt','bed',b.id,'gstat','verschickt'):B('✓ geschrieben','bed',b.id,'gstat','geschrieben')]);
-    if(['whatsapp','email','anruf'].includes(b.kanal)&&b.gstat!=='verschickt')add(6,n+': '+KANAL[b.kanal]+' zum Anlass','bed',b.id,A.datum,b.kanal==='whatsapp'?wa(p.tel,''):'','WhatsApp öffnen',[B('✓ erledigt','bed',b.id,'gstat','verschickt')]);
+      if(g.status==='idee')add(3,n+': '+t+' bestellen','bed',b.id,bb,g.link&&safeUrl(g.link),'zum Shop',[B('Habe bestellt','gesch',g.id,'status','bestellt'),{l:'📧 Bestellmail',act:'gsearch',v:g.id}]);
+      else if(g.status==='bestellt'||g.status==='versandt')add(5,n+': '+t+' ist unterwegs','bed',b.id,'',safeUrl(g.track),'Sendung verfolgen',[B('Ist angekommen','gesch',g.id,'status','geliefert'),{l:'📧 Versandmail',act:'gsearch',v:g.id}]);
+      else if(g.status==='geliefert')add(4,n+': '+t+' verpacken','bed',b.id,A.datum,'','',[B('Ist verpackt','gesch',g.id,'status','verpackt')])});
+    if(b.kanal==='karte'&&b.gstat!=='verschickt')add(4,n+': Karte '+(b.gstat==='geschrieben'?'verschicken':'schreiben'),'bed',b.id,kb,'','',[b.gstat==='geschrieben'?B('Verschickt','bed',b.id,'gstat','verschickt'):B('Geschrieben','bed',b.id,'gstat','geschrieben')]);
+    if(['whatsapp','email','anruf'].includes(b.kanal)&&b.gstat!=='verschickt')add(6,n+': '+KANAL[b.kanal]+' zum Anlass','bed',b.id,A.datum,b.kanal==='whatsapp'?wa(p.tel,''):'','WhatsApp öffnen',[B('Erledigt','bed',b.id,'gstat','verschickt')]);
   });
-  aufgOf(cur).filter(x=>x.status!=='erledigt'&&(x.wer==='ich'||(x.frist&&daysTo(x.frist)<0))).forEach(x=>add(3,(x.wer==='ich'?'Aufgabe: ':pn(x.wer)+' (überfällig): ')+x.titel,'aufg',x.id,x.frist,'','',[B('✓ erledigt','aufg',x.id,'status','erledigt')]));
+  aufgOf(cur).filter(x=>x.status!=='erledigt'&&(x.wer==='ich'||(x.frist&&daysTo(x.frist)<0))).forEach(x=>add(3,(x.wer==='ich'?'Aufgabe: ':pn(x.wer)+' (überfällig): ')+x.titel,'aufg',x.id,x.frist,'','',[B('Erledigt','aufg',x.id,'status','erledigt')]));
   const by={};posten().filter(x=>!x.bez&&anl(x.g)===cur).forEach(x=>by[x.wer]=(by[x.wer]||0)+x.r*x.amt);
   Object.entries(by).forEach(([k,v])=>{if(v>0.004)add(7,pn(k)+' schuldet mir '+eur(v),'tab','geld');else if(v<-0.004)add(7,'Ich schulde '+pn(k)+' '+eur(-v),'tab','geld')});
   T.forEach(t=>t.late=!!(t.fr&&daysTo(t.fr)<0));
@@ -606,20 +623,25 @@ function vAnlaesse(){
 /* ---------- Dialoge ---------- */
 function openDlg(title,body){const d=$('#dlg');d.innerHTML=`<div class="hd"><span>${esc(title)}</span><button data-act="close">×</button></div><div class="bd">${body}</div>`;if(!d.open)d.showModal()}
 function opts(m,v){return Object.entries(m).map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${t}</option>`).join('')}
+let openGift=null,openSec=null,qgBack=null;
 function dlgBed(id){
-  const b=S.bed[id];if(!b)return;const e=eval_(b),gs=giftsOf(id);
-  openDlg(pname(b)+' – '+((S.anlaesse[b.anlass]||{}).name||''),`
-  <h3>Gruß</h3><div class="f"><label>Weg<select data-c="bed" data-i="${esc(id)}" data-f="kanal">${opts(KANAL,b.kanal)}</select></label>
-  <label>Status<select data-c="bed" data-i="${esc(id)}" data-f="gstat">${opts(GSTAT,b.gstat)}</select></label></div>
-  <h3>Geschenk</h3><div class="f"><label>Geschenk?<select data-c="bed" data-i="${esc(id)}" data-f="gmod">${opts(GMOD,b.gmod)}</select></label>
-  <label>Wunsch<select data-c="bed" data-i="${esc(id)}" data-f="wstat">${opts(WSTAT,ws(b))}</select></label>
-  ${ws(b)==='genannt'||ws(b)==='keiner'?`<label style="flex:1;min-width:200px">${ws(b)==='keiner'?'Meine Idee':'Wunsch'}<input value="${esc(b.wunsch||'')}" data-c="bed" data-i="${esc(id)}" data-f="wunsch" placeholder="${ws(b)==='keiner'?'Was schenke ich?':'Was wünscht sich die Person?'}"></label>`:''}
-  ${b.wunsch&&!gs.some(isMine)&&(ws(b)==='genannt'||ws(b)==='keiner')?`<button class="b" data-act="wun2g" data-v="${esc(id)}">${ws(b)==='keiner'?'Idee':'Wunsch'} als Geschenk anlegen</button>`:''}
-  <label>Budget € für diese Person<input type="number" min="0" value="${esc(b.budget||'')}" data-c="bed" data-i="${esc(id)}" data-f="budget" style="width:130px"></label>
-  <span class="mu">verplant: ${eur(e.sum)}</span></div>
-  <span class="mu">Fürs Budget zählt nur mein Anteil. Auch Geschenke anderer, die ich besorge, hier erfassen.</span>
-  ${b.gmod!=='offen'||gs.length?gs.map(giftHtml).join('')+`<button class="o" data-act="addg" data-v="${esc(id)}">+ Geschenk</button>`:''}
-  <div class="f" style="margin-top:16px;justify-content:space-between"><button class="d" data-act="delbed" data-v="${esc(id)}">${armDel===id?'Wirklich vom Anlass entfernen?':'Vom Anlass entfernen'}</button><button class="b" data-act="close">Fertig</button></div>`);
+  const b=S.bed[id];if(!b)return;const e=eval_(b),I=esc(id);let gs=giftsOf(id);
+  if(openSec===null)openSec=(b.gmod!=='keins'&&!gs.some(isMine))?'wunsch':'';
+  gs=gs.slice().sort((x,y)=>(y.id===openGift)-(x.id===openGift));
+  const line=(k,lbl,val)=>`<div class="r3 acc" data-act="sec" data-v="${I}" data-x="${k}"><span>${lbl}</span><span class="mu" style="max-width:55vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(val)}</span><span>${openSec===k?'▾':'›'}</span></div>`;
+  const box=x=>`<div style="background:var(--bg);border-radius:8px;padding:8px 10px;margin:4px 0 8px">${x}</div>`;
+  const wun=line('wunsch','💭 Wunsch',(b.gmod==='keins'?'kein Geschenk':WSTAT[ws(b)])+(b.wunsch?': '+b.wunsch:''))+(openSec==='wunsch'?box(`<div class="f"><label>Geschenk?<select data-c="bed" data-i="${I}" data-f="gmod">${opts(GMOD,b.gmod)}</select></label>
+    <label>Wunsch<select data-c="bed" data-i="${I}" data-f="wstat">${opts(WSTAT,ws(b))}</select></label></div>
+    ${ws(b)==='genannt'||ws(b)==='keiner'?`<div class="f"><label style="flex:1;min-width:180px">${ws(b)==='keiner'?'Meine Idee':'Wunsch'}<input value="${esc(b.wunsch||'')}" data-c="bed" data-i="${I}" data-f="wunsch" placeholder="${ws(b)==='keiner'?'Was schenke ich?':'Was wünscht sich die Person?'}"></label></div>`:''}
+    ${b.wunsch&&!gs.some(isMine)&&(ws(b)==='genannt'||ws(b)==='keiner')?`<button class="b sm" data-act="wun2g" data-v="${I}">${ws(b)==='keiner'?'Idee':'Wunsch'} als Geschenk anlegen</button>`:''}`):'');
+  const gru=line('gruss','✉ Gruß',KANAL[b.kanal]+(GICON[b.kanal]?' · '+GSTAT[b.gstat||'offen']:''))+(openSec==='gruss'?box(`<div class="f"><label>Weg<select data-c="bed" data-i="${I}" data-f="kanal">${opts(KANAL,b.kanal)}</select></label>
+    <label>Status<select data-c="bed" data-i="${I}" data-f="gstat">${opts(GSTAT,b.gstat)}</select></label></div>`):'');
+  const bud=line('budget','💶 Budget',(b.budget?eur(b.budget):'keins')+' · verplant '+eur(e.sum))+(openSec==='budget'?box(`<div class="f"><label>Budget € für diese Person<input type="number" inputmode="decimal" min="0" value="${esc(b.budget||'')}" data-c="bed" data-i="${I}" data-f="budget" style="width:130px"></label></div><div class="mu">Fürs Budget zählt nur Ihr eigener Anteil.</div>`):'');
+  const gl=gs.map(g=>{const o=g.id===openGift;return `<div class="r3 acc" data-act="gtog" data-v="${esc(g.id)}"><span>🎁 ${esc(g.titel||'(ohne Namen)')}</span><span class="st${g.status==='verpackt'||g.status==='verschenkt'?' ok':''}">${byMe(g)?SHORT[g.status]:'bei '+esc(pn(norm(g).besorger))}</span><span>${cost(g)?eur(cost(g))+' ':''}${o?'▾':'›'}</span></div>${o?giftHtml(g):''}`}).join('');
+  openDlg(pname(b)+' – '+((S.anlaesse[b.anlass]||{}).name||''),`${wun}${gru}${bud}
+  <div class="f" style="justify-content:space-between;margin:10px 0 2px"><b style="font-weight:500">Geschenke (${gs.length})</b><button class="lk" data-act="qgd" data-v="${I}">+ Geschenk</button></div>
+  ${gl||'<div class="mu">Noch kein Geschenk.</div>'}
+  <div class="f" style="margin-top:16px;justify-content:space-between"><button class="d sm" data-act="delbed" data-v="${I}">${armDel===id?'Wirklich entfernen?':'Vom Anlass entfernen'}</button><button class="b" data-act="close">Fertig</button></div>`);
 }
 function dlgP(id){
   const p=S.personen[id];if(!p)return;
@@ -637,6 +659,7 @@ function dlgA(id){
   openDlg(a.name,`<div class="f"><label>Name<input value="${esc(a.name)}" data-c="anlaesse" data-i="${esc(id)}" data-f="name"></label>
   <label>Datum<input type="date" value="${esc(a.datum||'')}" data-c="anlaesse" data-i="${esc(id)}" data-f="datum"></label>
   <label>Gesamtbudget €<input type="number" min="0" value="${esc(a.budget||'')}" data-c="anlaesse" data-i="${esc(id)}" data-f="budget" style="width:120px"></label></div>
+  <div class="f"><label>Design<select data-c="anlaesse" data-i="${esc(id)}" data-f="design">${opts(DES,a.design||'auto')}</select></label><span class="mu">jetzt: ${THEMES[themeOf(a)].n}</span></div>
   <div class="f"><label>Bestellen bis<input type="date" value="${esc(frist(a,'bestellbis',7))}" data-c="anlaesse" data-i="${esc(id)}" data-f="bestellbis"></label>
   <label>Karten verschicken bis<input type="date" value="${esc(frist(a,'kartenbis',5))}" data-c="anlaesse" data-i="${esc(id)}" data-f="kartenbis"></label></div>
   <div class="mu">Fristen werden automatisch vorgeschlagen (7 bzw. 5 Tage vor dem Anlass) und erscheinen unter „Was ist noch zu tun?“.</div>
@@ -740,7 +763,7 @@ document.addEventListener('click',ev=>{
   switch(a){
     case 'tab':tab=v;render();break;
     case 'close':d.close();render();break;
-    case 'bed':dlgBed(v);break;
+    case 'bed':openSec=null;openGift=null;dlgBed(v);break;
     case 'editp':dlgP(v);break;
     case 'edita':dlgA(v);break;
     case 'addp':{const n=$('#pn').value.trim();if(!n)return;put('personen',{id:uid(),name:n,kanal:$('#pk').value,gstd:$('#pg').value});render();break}
@@ -760,8 +783,9 @@ document.addEventListener('click',ev=>{
     case 'geldp':dlgGeldP(v);break;
     case 'pf':pfilt=t.dataset.x;try{localStorage.setItem('ab.pf',pfilt)}catch(e){}render();break;
     case 'quick':dlgQuick(v);break;
-    case 'qg':dlgQG(v);break;
-    case 'qgdet':{const g=qgSave(v);dlgBed(v);break}
+    case 'qg':qgBack=null;dlgQG(v);break;
+    case 'qgd':qgBack=v;dlgQG(v);break;
+    case 'qgdet':{const g=qgSave(v);openSec=null;openGift=g?g.id:null;dlgBed(v);break}
     case 'qk':dlgQK(v);break;
     case 'kq':dlgKQ(v);break;
     case 'gq':dlgGQ(v);break;
@@ -781,9 +805,9 @@ document.addEventListener('click',ev=>{
     case 'gtake':gTake(v);break;
     case 'glist':gPrev=null;dlgGmail(v);break;
     case 'grelogin':gErr='';login(true,SCOPE+' '+GSCOPE,'gmail:'+v).then(()=>gSearch(v,gQuery(norm(S.gesch[v])))).catch(()=>{gErr='Anmeldung nicht abgeschlossen.';dlgGmail(v)});break;
-    case 'gback':gPrev=null;gRes=null;dlgBed(S.gesch[v].bed);break;
+    case 'gback':gPrev=null;gRes=null;openGift=v;dlgBed(S.gesch[v].bed);break;
     case 'wun2g':{const b=S.bed[v];if(!b||!b.wunsch)return;if(b.gmod!=='ja')put('bed',Object.assign({},b,{gmod:'ja'}));
-      put('gesch',{id:uid(),bed:v,titel:b.wunsch,status:'idee',plan:'',ist:'',link:'',track:'',teil:'prozent',besorger:'ich',schenker:[{p:'ich',w:'100',bez:false}]});
+      {const nid=uid();put('gesch',{id:nid,bed:v,titel:b.wunsch,status:'idee',plan:'',ist:'',link:'',track:'',teil:'prozent',besorger:'ich',schenker:[{p:'ich',w:'100',bez:false}]});openGift=nid;openSec='';}
       if(d.open)dlgBed(v);else render();break}
     case 'more':showAll=true;render();break;
     case 'addbes':{const w=$('#bw').value.trim(),f=$('#bf')&&$('#bf').value,v=$('#bv').value;if(!w||!f)return;let b=bedOf(cur).find(x=>x.person===f);const p=S.personen[f]||{};
@@ -791,7 +815,9 @@ document.addEventListener('click',ev=>{
       else if(v==='ich'&&b.gmod!=='ja')put('bed',Object.assign({},b,{gmod:'ja'}));
       put('gesch',{id:uid(),bed:b.id,titel:w,status:'idee',plan:$('#bp').value,ist:'',link:'',track:'',teil:'prozent',besorger:'ich',schenker:[{p:v,w:'100',bez:false}]});if(d.open)d.close();render();break}
     case 'addall':Object.keys(S.personen).forEach(p=>newBed(cur,p));render();break;
-    case 'addg':put('gesch',{id:uid(),bed:v,titel:'',status:'idee',plan:'',ist:'',link:'',track:''});dlgBed(v);break;
+    case 'addg':{const nid=uid();put('gesch',{id:nid,bed:v,titel:'',status:'idee',plan:'',ist:'',link:'',track:''});openGift=nid;dlgBed(v);setTimeout(()=>{const x=document.querySelector('#dlg [data-f=titel]');x&&x.focus()},50);break}
+    case 'sec':openSec=openSec===t.dataset.x?'':t.dataset.x;dlgBed(v);break;
+    case 'gtog':openGift=openGift===v?null:v;dlgBed(S.gesch[v].bed);break;
     case 'delg':{const g=S.gesch[v];if(arm(v))drop('gesch',v);dlgBed(g.bed);break}
     case 'delbed':if(arm(v)){giftsOf(v).forEach(g=>drop('gesch',g.id));drop('bed',v);d.close();render()}else dlgBed(v);break;
     case 'delp':if(arm(v)){Object.values(S.bed).filter(b=>b.person===v).forEach(b=>{giftsOf(b.id).forEach(g=>drop('gesch',g.id));drop('bed',b.id)});drop('personen',v);d.close();render()}else dlgP(v);break;
@@ -824,6 +850,7 @@ document.addEventListener('change',ev=>{
     if(t.checked)newBed(cur,pid);else if(b){if(giftsOf(b.id).length){t.checked=true;t.closest('.row').querySelector('.mu')&&(t.closest('.row').querySelector('.mu').textContent='Erst die Geschenke dieser Person löschen.');return}drop('bed',b.id)}
     render();return}
   if(t.id&&/^m[nwv]\d+$/.test(t.id)){mSync();if(/^mw/.test(t.id))dlgMarken(mFor);else{const e=$('#msum');if(e)e.textContent=fmtE(mRows.reduce((a,r)=>a+r.n*r.w,0))}return}
+  if(t.id==='thm'){LS.set('ab.theme',t.checked?'on':'off');applyTheme();return}
   if(t.id&&t.id.startsWith('st_')){dlgStand();return}
   if(t.name==='md'){mode=t.value;LS.set('ab.mode',mode);if(mode==='drive')loadGis().then(initTC).catch(()=>{});setSync(mode==='drive'?(tokOk()?'busy':'login'):'lokal');if(mode==='drive')sync();dlgSett();return}
   if(t.dataset.act==='pick'){cur=t.value;try{localStorage.setItem('ab.cur',cur)}catch(e){}render();return}
@@ -834,6 +861,7 @@ document.addEventListener('change',ev=>{
   put(c,o);
   if(!$('#dlg').open){render();return}
   if(c&&t.dataset.f&&t.dataset.f.startsWith('s:')&&$('#dlg .hd span')&&!$('#dlg [data-act=gtake]')&&!$('#dlg .gift')&&!$('#dlg [data-act=delaufg]')){const k=posten().find(x=>x.g.id===i);if(k)dlgGeldP(k.wer);return}
+  if(c==='anlaesse'&&f==='design'){applyTheme();if($('#dlg').open)dlgA(i);return}
   if(c==='aufg'){if(t.tagName==='SELECT'||t.type==='checkbox'||/^(plan|ist)$/.test(f)||f.startsWith('s:'))dlgAufg(i)}
   else if(c==='bed'&&(f==='gmod'||f==='kanal'||f==='wunsch'||f==='wstat'))dlgBed(i);
   else if(c==='gesch'&&(t.tagName==='SELECT'||t.type==='checkbox'||/^(link|track|plan|ist)$/.test(f)||f.startsWith('s:')))dlgBed(o.bed);
