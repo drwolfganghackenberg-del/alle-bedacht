@@ -54,6 +54,7 @@ input[type=checkbox]{width:22px;height:22px;flex:none}
 .gr>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gr>span:last-child{min-width:62px;text-align:right;color:var(--mu);font-size:14px}
 .st{font-size:13px;background:var(--bg);border-radius:12px;padding:2px 10px;white-space:nowrap}.st.ok{background:#e6f4ea;color:var(--gruen)}
 .lk{background:none;border:0;color:var(--p);font:inherit;font-size:14px;padding:2px 0;cursor:pointer}.lk+.lk,.f a+.lk{margin-left:14px}
+.fc{border:1px solid var(--bd);background:#fff;color:var(--tx);border-radius:14px;padding:3px 10px;font-size:13px;cursor:pointer}.fc.on{background:var(--p);color:#fff;border-color:var(--p)}
 .ic{border:1px solid var(--bd);background:#fff;color:var(--p);border-radius:14px;padding:2px 9px;font-size:13px;line-height:20px;cursor:pointer;white-space:nowrap}
 .qg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.qg button{min-height:42px;font-size:14px;padding:6px 8px}.qg button.on{background:var(--p);color:#fff;border-color:var(--p)}
 h3{margin:4px 0 8px;font-size:16px;font-weight:500}
@@ -85,7 +86,8 @@ const KANAL={offen:'? bitte wählen',karte:'Karte',whatsapp:'WhatsApp',email:'E-
 const GSTAT={offen:'offen',geschrieben:'geschrieben',verschickt:'verschickt'};
 const GSHORT={offen:'🎁 ? wählen',ja:'🎁 Geschenk',keins:'🎁 kein Geschenk'},KSHORT={offen:'✉ ? wählen',karte:'✉ Karte',whatsapp:'✉ WhatsApp',email:'✉ E-Mail',anruf:'✉ Anruf',keiner:'✉ kein Gruß'};
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-let showAll=false;
+let showAll=false,pfilt='alle';try{pfilt=localStorage.getItem('ab.pf')||'alle'}catch(e){}
+const PF={alle:['Alle',()=>true],geschenk:['🎁 Geschenk',b=>b.gmod==='ja'||giftsOf(b.id).some(isMine)],karte:['✉ nur Karte',b=>b.kanal==='karte'&&!(b.gmod==='ja'||giftsOf(b.id).some(isMine))],post:['📮 Karte per Post',b=>b.kanal==='karte'&&b.post!==false]};
 const UA=navigator.userAgent||'',ANDROID=/android/i.test(UA),TOUCH=ANDROID||/iphone|ipad|ipod|mobile/i.test(UA)||(navigator.maxTouchPoints>1&&/macintosh/i.test(UA))||!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
 const WSTAT={offen:'noch nicht gefragt',gefragt:'gefragt – warte auf Antwort',genannt:'Wunsch genannt',keiner:'kein Wunsch – ich denke mir etwas aus'};
 const ws=b=>b.wstat||(b.wunsch?'genannt':'offen');
@@ -253,7 +255,7 @@ function shareIn(){
   openDlg('Mail zuordnen',`<div class="mu" style="margin-bottom:8px">Zu welchem Geschenk gehört diese Mail?</div>${gs.map(g=>`<div class="row" data-act="pickmail" data-v="${esc(g.id)}"><div class="grow"><div>${esc(gInfo(g))}</div><div class="mu">${esc(((S.anlaesse[anl(g)]||{}).name||'')+' · '+STAT[g.status])}</div></div></div>`).join('')||'<div class="mu">Noch kein Geschenk angelegt, das Sie besorgen. Bitte zuerst eins anlegen.</div>'}
   <div class="f" style="justify-content:flex-end;margin-top:10px"><button class="o" data-act="close">Abbrechen</button></div>`);
 }
-const VER='2.6';
+const VER='2.8';
 document.addEventListener('submit',ev=>{if(ev.target.id!=='qpf')return;ev.preventDefault();const n=($('#qp')||{}).value.trim();if(!n)return;
   let p=Object.values(S.personen).find(x=>x.name.toLowerCase()===n.toLowerCase());if(!p){p={id:uid(),name:n,kanal:'offen',gstd:'offen'};put('personen',p)}newBed(cur,p.id);render();setTimeout(()=>{const q=$('#qp');q&&q.focus()},30)});
 function initStore(){
@@ -277,7 +279,7 @@ function dlgSett(msg){
   <div class="f">${tokOk()?'<button class="o" data-act="syncnow">Jetzt synchronisieren</button><button class="d" data-act="glogout">Abmelden</button>':'<button class="b" data-act="glogin">Mit Google anmelden</button>'}</div>`:''}
   ${msg||authMsg?`<div style="color:var(--rot)">${esc(msg||authMsg)}</div>`:''}
   <div class="mu" style="margin-top:12px">Bei Google Drive liegen die Daten in einer versteckten App-Datei in Ihrem eigenen Drive. Nur Sie und diese App haben Zugriff. Bei „Nur dieses Gerät“ verlassen die Daten das Gerät nie.<br><br><b style="font-weight:500">Falls Google „Zugriff blockiert“ meldet:</b> Der App-Betreiber muss (1) Ihre Gmail-Adresse als Testnutzer eintragen und (2) diese Weiterleitungsadresse bei Google hinterlegen: <span style="user-select:all;-webkit-user-select:all;word-break:break-all">${esc(REDIR())}</span><br><br>Gmail-Zugriff: ${hasGmail()?'erlaubt – Mails werden nur auf diesem Gerät gelesen, nichts wird weitergegeben':'nicht erteilt (wird beim ersten „In Gmail suchen“ angefragt)'}.</div>
-  <div class="f" style="justify-content:space-between;margin-top:14px"><span class="mu">Version 2.6 · 15.12.2026</span><button class="b" data-act="close">Fertig</button></div>`);
+  <div class="f" style="justify-content:space-between;margin-top:14px"><span class="mu">Version 2.8 · 15.12.2026</span><button class="b" data-act="close">Fertig</button></div>`);
 }
 /* ---------- Logik ---------- */
 const bedOf=a=>Object.values(S.bed).filter(b=>b.anlass===a);
@@ -367,7 +369,7 @@ function shareBlock(g0,c,lab){
 function vAufg(){
   if(!cur)return vCockpit();
   const l=aufgOf(cur).sort((x,y)=>(x.status==='erledigt')-(y.status==='erledigt')||(x.frist||'9').localeCompare(y.frist||'9'));
-  return `<div class="card"><div class="f">${anlassSelect()}</div><h3>Neue Aufgabe</h3><div class="f"><label>Was<input id="atx" placeholder="z. B. Hotel buchen"></label><label>Wer<select id="awer">${pOpts('ich')}</select></label><label>Bis<input id="afr" type="date"></label><button class="b" data-act="addaufg">Anlegen</button></div></div>
+  return `<div class="card"><div class="f">${anlassSelect()}</div></div>${vorCard()}<div class="card"><h3>Neue Aufgabe</h3><div class="f"><label>Was<input id="atx" placeholder="z. B. Hotel buchen"></label><label>Wer<select id="awer">${pOpts('ich')}</select></label><label>Bis<input id="afr" type="date"></label><button class="b" data-act="addaufg">Anlegen</button></div></div>
   <div class="card"><h3>Aufgaben (${l.filter(x=>x.status!=='erledigt').length} offen)</h3>${l.map(x=>{const d=daysTo(x.frist),late=d!==null&&d<0&&x.status!=='erledigt';
    return `<div class="row" data-act="aufg" data-v="${esc(x.id)}"><span class="dot ${x.status==='erledigt'?'gruen':late?'rot':'gelb'}"></span><div class="grow"><div>${esc(x.titel)}</div><div class="mu"${late?' style="color:var(--rot)"':''}>${esc([pn(x.wer),x.frist?'bis '+fd(x.frist):'',cost(x)?eur(cost(x)):''].filter(Boolean).join(' · '))}</div><select data-c="aufg" data-i="${esc(x.id)}" data-f="status" style="margin-top:6px">${opts(ASTAT,x.status)}</select></div></div>`}).join('')||'<div class="mu">Noch keine Aufgaben.</div>'}</div>`;
 }
@@ -379,11 +381,13 @@ function dlgAufg(id){
   <h3>Kosten</h3><div class="f"><label>Geplant €<input type="number" min="0" step="0.01" value="${esc(x.plan||'')}" ${at('plan')} style="width:100px"></label>
   <label>Tatsächlich €<input type="number" min="0" step="0.01" value="${esc(x.ist||'')}" ${at('ist')} style="width:100px"></label>
   <label>Bezahlt von<select ${at('besorger')}>${pOpts(x.besorger)}</select></label></div>
+  ${x.src==='marken'?`<div class="f"><button class="o" data-act="medit" data-v="${esc(id)}">Briefmarken bearbeiten</button></div>`:''}
   ${shareBlock(x,'aufg','Beteiligter')}
   <div class="f" style="justify-content:space-between;margin-top:14px"><button class="d" data-act="delaufg" data-v="${esc(id)}">${armDel===id?'Wirklich löschen?':'Löschen'}</button><button class="b" data-act="close">Fertig</button></div>`);
 }
 function standText(p,a,g){
   const A=S.anlaesse[cur];if(!A)return '';const dt=daysTo(A.datum),L=[`*Alle bedacht – ${A.name}*`,'Stand '+new Date().toLocaleDateString('de-DE')+(dt!==null&&dt>=0?' · noch '+dt+' Tage':'')];
+  {const c=cardStats(cur);if(c.n)L.push('✉ '+c.n+' Karten ('+c.post+' per Post) · noch '+c.offen+' zu schreiben')}
   if(a){const l=aufgOf(cur).sort((x,y)=>(x.frist||'9').localeCompare(y.frist||'9'));if(l.length){L.push('','*Aufgaben*');l.forEach(x=>L.push((x.status==='erledigt'?'✅':x.status==='arbeit'?'🔄':'⬜')+' '+x.titel+' – '+pn(x.wer)+(x.frist?' (bis '+fd(x.frist)+')':'')+(cost(x)?' · '+eur(cost(x)):'')))}}
   if(p){const bs=bedOf(cur);if(bs.length){L.push('','*Personen*');bs.forEach(b=>{const e=eval_(b);L.push({rot:'🔴',gelb:'🟡',gruen:'🟢'}[e.a]+' '+pname(b)+(e.o.length?': '+e.o.join(', '):''))})}}
   if(g){const by={};posten().filter(x=>!x.bez&&anl(x.g)===cur).forEach(x=>by[x.wer]=(by[x.wer]||0)+x.r*x.amt);const ks=Object.keys(by).filter(k=>Math.abs(by[k])>0.004);
@@ -436,14 +440,56 @@ function vCockpit(){
   return `<div class="card"><div class="f">${anlassSelect()}${dt!==null?`<span class="mu">${dt>=0?'noch '+dt+' Tage':'vorbei'}</span>`:''}</div>
   <div class="f" style="justify-content:space-between"><div class="banner ${ok?'ok':'no'}">Alle bedacht? ${ok?'✔ Ja':bs.length?'Noch nicht – '+n.rot+' offen':'Noch keine Personen'}</div><button class="b" data-act="stand">Stand teilen</button></div>
   <div class="mu" style="margin-top:4px">${bs.length} Personen · ${nb} nicht bestellt · ${unter} unterwegs</div>
+  ${(()=>{const c=cardStats(cur);return c.n?`<div class="mu">✉ ${c.n} ${c.n===1?'Karte':'Karten'} · ${c.post} per Post = ${c.post} ${c.post===1?'Briefmarke':'Briefmarken'} · noch ${c.offen} zu schreiben</div>`:''})()}
   ${bud?`<div class="mu" style="margin-top:8px">Budget: ${eur(sum)} von ${eur(bud)}</div><div class="bar${sum>bud?' over':''}"><i style="width:${Math.min(100,sum/bud*100)}%"></i></div>`:`<div class="mu" style="margin-top:8px">Ausgaben: ${eur(sum)}</div>`}
   </div>
-  <div class="card"><h3>Wer bekommt was?</h3>${bs.map(x=>pcard(x.b,x.e)).join('')||'<div class="mu">Noch niemand eingetragen.</div>'}
+  <div class="card"><h3>Wer bekommt was?</h3>${bs.length?`<div class="f" style="margin:0 0 6px">${Object.entries(PF).map(([k,v])=>`<button class="fc${pfilt===k?' on':''}" data-act="pf" data-x="${k}">${v[0]} ${bs.filter(x=>v[1](x.b)).length}</button>`).join('')}</div>`:''}
+  ${(()=>{const f=(PF[pfilt]||PF.alle)[1],l=bs.filter(x=>f(x.b));return bs.length?(l.map(x=>pcard(x.b,x.e)).join('')||'<div class="mu">Niemand in dieser Auswahl.</div>'):'<div class="mu">Noch niemand eingetragen.</div>'})()}
   <form id="qpf" class="f" style="margin-top:10px"><input id="qp" placeholder="+ Person hinzufügen" enterkeyhint="done" style="flex:1"><button class="o sm" type="submit">Hinzufügen</button></form>
   ${frei.length?`<div class="f" style="margin-top:4px">${frei.map(p=>`<button class="o sm" data-act="padd" data-v="${esc(p.id)}">+ ${esc(p.name)}</button>`).join('')}${frei.length>1?'<button class="o sm" data-act="addall">Alle</button>':''}</div>`:''}</div>
   ${todoCard()}`;
 }
 const SHORT={idee:'Idee',bestellt:'Bestellt',versandt:'Unterwegs',geliefert:'Da',verpackt:'Verpackt',verschenkt:'Verschenkt'},GICON={karte:'✉ Karte',whatsapp:'💬 WhatsApp',email:'📧 E-Mail',anruf:'📞 Anruf'},GST={offen:'offen',geschrieben:'geschrieben',verschickt:'erledigt'};
+const PORTO=[[0.95,'0,95 € Postkarte/Standardbrief (2026)'],[1.10,'1,10 € Kompaktbrief (2026)'],[1.80,'1,80 € Großbrief (2026)'],[1.15,'1,15 € Postkarte/Standardbrief (ab 2027)'],[1.25,'1,25 € Kompaktbrief (ab 2027) / Ausland (2026)'],[2.35,'2,35 € Großbrief (ab 2027)'],[1.45,'1,45 € Ausland (ab 2027)'],[0.20,'0,20 € Ergänzungsmarke']];
+const fmtE=v=>Number(v).toFixed(2).replace('.',',')+' €';
+function cardStats(a){const c=bedOf(a).filter(b=>b.kanal==='karte');const post=c.filter(b=>b.post!==false);return{n:c.length,post:post.length,offen:c.filter(b=>(b.gstat||'offen')==='offen').length,unfrank:post.filter(b=>b.gstat!=='verschickt').length}}
+const portoDef=()=>{const A=S.anlaesse[cur]||{};return A.datum&&A.datum>='2027-01-01'?1.15:0.95};
+function vorschlaege(){const A=S.anlaesse[cur];if(!A)return[];const cs=cardStats(cur),L=[],gi=bedOf(cur).flatMap(b=>giftsOf(b.id)).filter(g=>byMe(g)&&g.status==='idee');
+  if(cs.offen)L.push({k:'karten',t:cs.offen+(cs.offen===1?' Karte':' Karten')+' kaufen',fr:frist(A,'kartenbis',5)});
+  if(gi.length)L.push({k:'bestellen',t:gi.length+(gi.length===1?' Geschenk':' Geschenke')+' bestellen: '+gi.map(g=>g.titel||'Geschenk').join(', '),fr:frist(A,'bestellbis',7)});
+  const zv=bedOf(cur).flatMap(b=>giftsOf(b.id)).filter(g=>(byMe(g)||isMine(g))&&g.status!=='verpackt'&&g.status!=='verschenkt').length;
+  if(zv)L.push({k:'papier',t:'Geschenkpapier kaufen (für '+zv+(zv===1?' Geschenk)':' Geschenke)'),fr:frist(A,'papierbis',3)});
+  if(cs.unfrank)L.push({k:'marken',t:'Briefmarken für '+cs.unfrank+(cs.unfrank===1?' Karte':' Karten'),fr:frist(A,'kartenbis',5),n:cs.unfrank});
+  return L}
+function vorCard(){const L=vorschlaege();if(!L.length)return '';
+  return `<div class="card"><h3>Vorschläge aus der Übersicht</h3>${L.map(v=>{const ex=aufgOf(cur).find(x=>x.src===v.k&&x.status!=='erledigt');
+    const same=ex&&(v.k==='marken'||ex.titel===v.t);
+    return `<div class="row" style="cursor:default"><div class="grow"><div>${esc(v.t)}</div>${ex?`<div class="mu">✓ übernommen${v.k==='marken'?': '+esc(ex.titel.replace(/^Briefmarken kaufen: /,'')):''}</div>`:''}</div>
+    ${!ex?`<button class="lk" data-act="vtake" data-x="${v.k}">Übernehmen</button>`:same?(v.k==='marken'?`<button class="lk" data-act="aufg" data-v="${esc(ex.id)}">Ändern</button>`:''):`<button class="lk" data-act="vtake" data-x="${v.k}">Aktualisieren</button>`}</div>`}).join('')}</div>`}
+let mRows=[],mFor=null;
+function mSync(){mRows=mRows.map((r,i)=>{const n=$('#mn'+i),w=$('#mw'+i),c=$('#mv'+i);let v=r.w;if(w)v=w.value==='x'?(c&&c.value?Number(c.value.replace(',','.')):r.w):Number(w.value);return{n:Math.max(0,parseInt(n&&n.value,10)||0),w:v,x:w&&w.value==='x'}})}
+function dlgMarken(aid){mFor=aid;const ex=aid&&S.aufg[aid];
+  const rows=mRows.map((r,i)=>{const known=!r.x&&PORTO.some(p=>Math.abs(p[0]-r.w)<0.001);
+    return `<div style="border:1px solid var(--bd);border-radius:8px;padding:8px;margin:6px 0"><div class="f" style="margin:0"><button class="o sm" data-act="mminus" data-x="${i}">−</button><input id="mn${i}" type="number" inputmode="numeric" min="0" value="${r.n}" style="width:64px;text-align:center"><button class="o sm" data-act="mplus" data-x="${i}">+</button><span class="mu">Stück</span>${mRows.length>1?`<button class="lk" data-act="mdel" data-x="${i}" style="margin-left:auto;color:var(--rot)">entfernen</button>`:''}</div>
+    <select id="mw${i}" style="width:100%;margin-top:6px">${PORTO.map(p=>`<option value="${p[0]}"${known&&Math.abs(p[0]-r.w)<0.001?' selected':''}>${p[1]}</option>`).join('')}<option value="x"${known?'':' selected'}>Anderer Wert …</option></select>
+    ${known?'':`<input id="mv${i}" inputmode="decimal" value="${String(r.w).replace('.',',')}" placeholder="Wert in €, z. B. 0,85" style="width:100%;margin-top:6px">`}</div>`}).join('');
+  const sum=mRows.reduce((a,r)=>a+r.n*r.w,0);
+  openDlg(ex?'Briefmarken bearbeiten':'Briefmarken auf die Aufgabenliste?',`<div class="mu">Für ${cardStats(cur).unfrank} Karten per Post. Anzahl und Wert anpassen, weitere Sorten hinzufügen.</div>${rows}
+  <button class="lk" data-act="madd">+ weitere Sorte</button><div style="margin-top:8px;font-weight:500">Summe: <span id="msum">${fmtE(sum)}</span></div>
+  <div class="f" style="justify-content:space-between;margin-top:12px">${ex?'<button class="o" data-act="close">Abbrechen</button>':'<button class="o" data-act="close">Nein</button>'}<button class="b" data-act="msave">${ex?'Speichern':'Ja, übernehmen'}</button></div>`)}
+function mSave(){mSync();const rows=mRows.filter(r=>r.n>0&&r.w>0),A=S.anlaesse[cur];if(!rows.length)return;
+  const titel='Briefmarken kaufen: '+rows.map(r=>r.n+'× '+fmtE(r.w)).join(', '),plan=rows.reduce((a,r)=>a+r.n*r.w,0).toFixed(2);
+  const ex=mFor&&S.aufg[mFor];
+  if(ex)put('aufg',Object.assign({},norm(ex),{titel,plan,marken:rows}));
+  else put('aufg',{id:uid(),anlass:cur,titel,wer:'ich',frist:frist(A,'kartenbis',5),status:'offen',notiz:'',plan,ist:'',teil:'prozent',besorger:'ich',schenker:[{p:'ich',w:'100',bez:false}],src:'marken',marken:rows});}
+function vTake(k){const v=vorschlaege().find(x=>x.k===k);if(!v)return;
+  if(k==='marken'){mRows=[{n:v.n,w:portoDef()}];dlgMarken(null);return}
+  const ex=aufgOf(cur).find(x=>x.src===k&&x.status!=='erledigt');
+  if(ex)put('aufg',Object.assign({},norm(ex),{titel:v.t}));
+  else put('aufg',{id:uid(),anlass:cur,titel:v.t,wer:'ich',frist:v.fr,status:'offen',notiz:'',plan:'',ist:'',teil:'prozent',besorger:'ich',schenker:[{p:'ich',w:'100',bez:false}],src:k});
+  const m=vorschlaege().find(x=>x.k==='marken');
+  if(k==='karten'&&m&&!aufgOf(cur).some(x=>x.src==='marken'&&x.status!=='erledigt')){mRows=[{n:m.n,w:portoDef()}];dlgMarken(null);return}
+  render()}
 function pcard(b,e){
   const gs=giftsOf(b.id),B=esc(b.id),done=s=>s==='verpackt'||s==='verschenkt';
   const rows=gs.map(g=>{const ng=norm(g),mit=ng.schenker.filter(x=>x.p!=='ich').map(x=>pn(x.p));const lbl=(isMine(g)?'🎁 ':'🎁 für '+mit.join(', ')+': ')+(g.titel||'Geschenk')+(isMine(g)&&mit.length?' (mit '+mit.join(', ')+')':'');
@@ -474,6 +520,7 @@ function dlgGQ(gid){const g=S.gesch[gid];if(!g)return;const G=esc(gid),b=S.bed[g
   <div class="f" style="justify-content:space-between;margin-top:14px"><button class="o" data-act="gsearch" data-v="${G}">📧 Mail</button><button class="o" data-act="bed" data-v="${esc(g.bed)}">Details …</button><button class="b" data-act="close">Fertig</button></div>`);}
 function dlgKQ(id){const b=S.bed[id];if(!b)return;const B=esc(id);
   openDlg((GICON[b.kanal]||'Gruß')+' für '+pname(b),`<div class="qg">${Object.entries(GST).map(([k,v])=>`<button class="${(b.gstat||'offen')===k?'b on':'o'}" data-act="kset" data-v="${B}" data-x="${k}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}<button class="o" data-act="qk" data-v="${B}">Art ändern</button></div>
+  ${b.kanal==='karte'?`<div class="qg" style="margin-top:8px"><button class="${b.post!==false?'b on':'o'}" data-act="kpost" data-v="${B}" data-x="1">📮 per Post</button><button class="${b.post===false?'b on':'o'}" data-act="kpost" data-v="${B}" data-x="0">🤝 persönlich</button></div>`:''}
   <div class="f" style="justify-content:flex-end;margin-top:14px"><button class="b" data-act="close">Fertig</button></div>`);}
 function dlgQK(id){const b=S.bed[id];if(!b)return;const B=esc(id);
   openDlg('Gruß an '+pname(b),`<div class="qg">${Object.entries(GICON).map(([k,v])=>`<button class="${b.kanal===k?'b on':'o'}" data-act="setk" data-v="${B}" data-x="${k}">${v}</button>`).join('')}</div>
@@ -678,6 +725,14 @@ document.addEventListener('click',ev=>{
     case 'adda':{const n=$('#an').value.trim();if(!n)return;const o={id:uid(),name:n,datum:$('#ad').value,budget:$('#ab').value};put('anlaesse',o);cur=o.id;try{localStorage.setItem('ab.cur',cur)}catch(e){}render();break}
     case 'addbed':newBed(cur,$('#addp').value);render();break;
     case 'qadd':{const n=$('#qp').value.trim();if(!n)return;const o={id:uid(),name:n,kanal:'offen',gstd:'offen'};put('personen',o);newBed(cur,o.id);render();break}
+    case 'kpost':{const b=S.bed[v];if(!b)return;put('bed',Object.assign({},b,{post:t.dataset.x==='1'}));dlgKQ(v);break}
+    case 'vtake':vTake(t.dataset.x);break;
+    case 'mminus':case 'mplus':{mSync();const i=+t.dataset.x;mRows[i].n=Math.max(0,mRows[i].n+(a==='mplus'?1:-1));dlgMarken(mFor);break}
+    case 'madd':mSync();mRows.push({n:1,w:portoDef()});dlgMarken(mFor);break;
+    case 'mdel':mSync();mRows.splice(+t.dataset.x,1);dlgMarken(mFor);break;
+    case 'msave':mSave();d.close();tab='aufg';render();break;
+    case 'medit':{const x=S.aufg[v];mRows=(x.marken||[{n:cardStats(cur).unfrank,w:portoDef()}]).map(r=>({n:r.n,w:r.w}));dlgMarken(v);break}
+    case 'pf':pfilt=t.dataset.x;try{localStorage.setItem('ab.pf',pfilt)}catch(e){}render();break;
     case 'quick':dlgQuick(v);break;
     case 'qg':dlgQG(v);break;
     case 'qgdet':{const g=qgSave(v);dlgBed(v);break}
@@ -736,11 +791,13 @@ document.addEventListener('click',ev=>{
     case 'copy':{const s=$('#src').value;bedOf(s).forEach(b=>newBed(v,b.person,b));d.close();cur=v;tab='cockpit';render();break}
   }
 });
+document.addEventListener('input',ev=>{const t=ev.target;if(t.id&&/^m[nv]\d+$/.test(t.id)){mSync();const e=$('#msum');if(e)e.textContent=fmtE(mRows.reduce((a,r)=>a+r.n*r.w,0))}});
 document.addEventListener('change',ev=>{
   const t=ev.target;
   if(t.dataset.dabei){const pid=t.dataset.dabei,b=bedOf(cur).find(x=>x.person===pid);
     if(t.checked)newBed(cur,pid);else if(b){if(giftsOf(b.id).length){t.checked=true;t.closest('.row').querySelector('.mu')&&(t.closest('.row').querySelector('.mu').textContent='Erst die Geschenke dieser Person löschen.');return}drop('bed',b.id)}
     render();return}
+  if(t.id&&/^m[nwv]\d+$/.test(t.id)){mSync();if(/^mw/.test(t.id))dlgMarken(mFor);else{const e=$('#msum');if(e)e.textContent=fmtE(mRows.reduce((a,r)=>a+r.n*r.w,0))}return}
   if(t.id&&t.id.startsWith('st_')){dlgStand();return}
   if(t.name==='md'){mode=t.value;LS.set('ab.mode',mode);if(mode==='drive')loadGis().then(initTC).catch(()=>{});setSync(mode==='drive'?(tokOk()?'busy':'login'):'lokal');if(mode==='drive')sync();dlgSett();return}
   if(t.dataset.act==='pick'){cur=t.value;try{localStorage.setItem('ab.cur',cur)}catch(e){}render();return}
