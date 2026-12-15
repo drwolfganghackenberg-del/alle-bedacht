@@ -142,7 +142,7 @@ const REDIR=()=>location.origin+location.pathname.replace(/[^/]*$/,'');
 const SCOPE='https://www.googleapis.com/auth/drive.appdata',GSCOPE='https://www.googleapis.com/auth/gmail.readonly';
 const hasGmail=()=>(LS.get('ab.scope')||'').includes('gmail.readonly');
 const FSCOPE='https://www.googleapis.com/auth/drive.file',hasFile=()=>(LS.get('ab.scope')||'').includes('drive.file');
-const curScope=()=>[SCOPE,hasGmail()?GSCOPE:'',hasFile()?FSCOPE:''].filter(Boolean).join(' ');
+const curScope=()=>[SCOPE,FSCOPE,CFG.gmail&&hasGmail()?GSCOPE:''].filter(Boolean).join(' ');
 function setTok(t,exp,sc){tok=t;tokExp=Date.now()+(Number(exp||3600)-120)*1000;LS.set('ab.tok',JSON.stringify({tok,exp:tokExp}));LS.set('ab.linked','1');if(sc)LS.set('ab.scope',sc)}
 function redirectLogin(silent,scope,want){
   LS.set('ab.want',want||'drive');
@@ -152,10 +152,11 @@ function redirectLogin(silent,scope,want){
 }
 let authMsg='',authRet=false,resumeGmail='';
 function tokenFromHash(){
+  {const m=location.hash.match(/join=([\w-]+)/);if(m){LS.set('ab.join',m[1]);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}return}}
   if(!/access_token=|error=/.test(location.hash))return;
   authRet=true;
   const h=new URLSearchParams(location.hash.slice(1));
-  if(h.get('access_token')){setTok(h.get('access_token'),h.get('expires_in'),h.get('scope'));let w=LS.get('ab.want')||'drive';LS.del('ab.want');if(w==='drive'){mode='drive';LS.set('ab.mode','drive')}else if(w.startsWith('gmail:'))resumeGmail=w.slice(6);else if(w==='vis'&&(h.get('scope')||'').includes('drive.file'))LS.set('ab.vis','1')}
+  if(h.get('access_token')){setTok(h.get('access_token'),h.get('expires_in'),h.get('scope'));let w=LS.get('ab.want')||'drive';LS.del('ab.want');if(w==='drive'){mode='drive';LS.set('ab.mode','drive')}else if(w.startsWith('gmail:'))resumeGmail=w.slice(6);else if(w==='vis'&&(h.get('scope')||'').includes('drive.file'))LS.set('ab.vis','1');else if(w==='join'){mode='drive';LS.set('ab.mode','drive')}}
   else if(h.get('error')&&h.get('error')!=='interaction_required'&&h.get('error')!=='login_required')authMsg='Google-Anmeldung abgebrochen ('+h.get('error')+').';
   try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
 }
@@ -264,6 +265,7 @@ async function sync(){
       else{const fd=new FormData();fd.append('metadata',new Blob([JSON.stringify({name:'alle-bedacht.json',parents:['appDataFolder']})],{type:'application/json'}));fd.append('file',new Blob([out],{type:'application/json'}));
         const j=await (await gf('/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',body:fd})).json();fileId=j.id;LS.set('ab.file',fileId)}
     }
+    await syncAllShared();
     lastSync=Date.now();setSync('ok');Object.values(S.belege).filter(b=>!b.drive).forEach(b=>upBeleg(b.id).catch(()=>{}));if(!$('#dlg').open)render();
   }catch(e){if(e.message==='404'){fileId=null;LS.del('ab.file')}setSync(tokOk()?'err':'login')}
   finally{syncing=false;if(again){again=false;setTimeout(sync,500)}}
@@ -275,9 +277,11 @@ function shareIn(){
   openDlg('Mail zuordnen',`<div class="mu" style="margin-bottom:8px">Zu welchem Geschenk gehört diese Mail?</div>${gs.map(g=>`<div class="row" data-act="pickmail" data-v="${esc(g.id)}"><div class="grow"><div>${esc(gInfo(g))}</div><div class="mu">${esc(((S.anlaesse[anl(g)]||{}).name||'')+' · '+STAT[g.status])}</div></div></div>`).join('')||'<div class="mu">Noch kein Geschenk angelegt, das Sie besorgen. Bitte zuerst eins anlegen.</div>'}
   <div class="f" style="justify-content:flex-end;margin-top:10px"><button class="o" data-act="close">Abbrechen</button></div>`);
 }
-const VER='4.0';
+const VER='4.1';
 document.addEventListener('submit',ev=>{if(ev.target.id!=='qaf')return;ev.preventDefault();const n=($('#qat')||{}).value.trim();if(!n)return;
   put('aufg',{id:uid(),anlass:cur,titel:n,wer:'ich',frist:'',status:'offen',notiz:'',plan:'',ist:'',teil:'prozent',besorger:'ich',schenker:[{p:'ich',w:'100',bez:false}]});render();setTimeout(()=>{const q=$('#qat');q&&q.focus()},30)});
+function addPerson(){const n=($('#pn')||{}).value.trim();if(!n)return;if(Object.values(S.personen).some(x=>x.name.toLowerCase()===n.toLowerCase())){toast(n+' gibt es schon.');return}put('personen',{id:uid(),name:n,kanal:'offen',gstd:'offen'});render();setTimeout(()=>{const e=$('#pn');e&&e.focus()},30)}
+document.addEventListener('submit',ev=>{if(ev.target.id!=='npf')return;ev.preventDefault();addPerson()});
 document.addEventListener('submit',ev=>{if(ev.target.id!=='qpf')return;ev.preventDefault();const n=($('#qp')||{}).value.trim();if(!n)return;
   let p=Object.values(S.personen).find(x=>x.name.toLowerCase()===n.toLowerCase());if(!p){p={id:uid(),name:n,kanal:'offen',gstd:'offen'};put('personen',p)}newBed(cur,p.id);render();setTimeout(()=>{const q=$('#qp');q&&q.focus()},30)});
 function initStore(){
@@ -287,7 +291,7 @@ function initStore(){
     const recent=Date.now()-Number(LS.get('ab.redirAt')||0)<120000;
     if(!authRet&&tried!=='silent'&&!recent){redirectLogin(true);return}}
   try{sessionStorage.removeItem('ab.redir')}catch(e){}
-  loadLocal();ready=true;setSync(mode==='drive'?(tokOk()?'busy':'login'):'lokal');render();shareIn();if(resumeGmail&&S.gesch[resumeGmail]){const gid=resumeGmail;resumeGmail='';if(hasGmail())gSearch(gid,gQuery(norm(S.gesch[gid])));else{gErr='Der Gmail-Zugriff wurde nicht erlaubt.';dlgGmail(gid)}}
+  loadLocal();ready=true;setTimeout(()=>{if(LS.get('ab.join'))dlgJoin()},300);setInterval(()=>{if(mode==='drive'&&tokOk()&&document.visibilityState==='visible'&&!$('#dlg').open)sync()},60000);setSync(mode==='drive'?(tokOk()?'busy':'login'):'lokal');render();shareIn();if(resumeGmail&&S.gesch[resumeGmail]){const gid=resumeGmail;resumeGmail='';if(hasGmail())gSearch(gid,gQuery(norm(S.gesch[gid])));else{gErr='Der Gmail-Zugriff wurde nicht erlaubt.';dlgGmail(gid)}}
   if(mode==='drive'){loadGis().then(initTC).catch(()=>{});if(tokOk())sync()}
   document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(STANDALONE&&mode==='drive'&&!tokOk()&&LS.get('ab.linked')&&Date.now()-Number(LS.get('ab.redirAt')||0)>120000){redirectLogin(true);return}sync()});
   setInterval(()=>{if(!document.hidden)sync()},60000);
@@ -300,7 +304,7 @@ function dlgSett(msg){
   ${mode==='drive'?`<div class="f"><span class="mu">Status: ${esc($('#sync').textContent)}${lastSync?' · zuletzt '+new Date(lastSync).toLocaleTimeString('de-DE'):''}</span></div>
   <div class="f">${tokOk()?'<button class="o" data-act="syncnow">Jetzt synchronisieren</button><button class="d" data-act="glogout">Abmelden</button>':'<button class="b" data-act="glogin">Mit Google anmelden</button>'}</div>`:''}
   ${msg||authMsg?`<div style="color:var(--rot)">${esc(msg||authMsg)}</div>`:''}
-  <div class="mu" style="margin-top:12px">Bei Google Drive liegen die Daten in einer versteckten App-Datei in Ihrem eigenen Drive. Nur Sie und diese App haben Zugriff. Bei „Nur dieses Gerät“ verlassen die Daten das Gerät nie.<br><br><b style="font-weight:500">Falls Google „Zugriff blockiert“ meldet:</b> Der App-Betreiber muss (1) Ihre Gmail-Adresse als Testnutzer eintragen und (2) diese Weiterleitungsadresse bei Google hinterlegen: <span style="user-select:all;-webkit-user-select:all;word-break:break-all">${esc(REDIR())}</span><br><br>Gmail-Zugriff: ${hasGmail()?'erlaubt – Mails werden nur auf diesem Gerät gelesen, nichts wird weitergegeben':'nicht erteilt (wird beim ersten „In Gmail suchen“ angefragt)'}.</div>
+  <div class="mu" style="margin-top:12px">Bei Google Drive liegen die Daten in einer versteckten App-Datei in Ihrem eigenen Drive. Nur Sie und diese App haben Zugriff. Gemeinsam geplante Anlässe liegen zusätzlich als Datei „Alle bedacht – …“ in Ihrem Drive bzw. dem des Erstellers. Bei „Nur dieses Gerät“ verlassen die Daten das Gerät nie.<br><br><b style="font-weight:500">Falls Google „Zugriff blockiert“ meldet:</b> Diese Weiterleitungsadresse muss beim App-Betreiber bei Google hinterlegt sein: <span style="user-select:all;-webkit-user-select:all;word-break:break-all">${esc(REDIR())}</span>${CFG.gmail?'<br><br>Gmail-Zugriff: '+(hasGmail()?'erlaubt – Mails werden nur auf diesem Gerät gelesen':'nicht erteilt'):''}</div>
   <h3 style="margin-top:12px">Belege</h3><div class="f"><label style="flex-direction:row;gap:6px;font-size:15px;color:var(--tx)"><input type="checkbox" id="vis"${LS.get('ab.vis')==='1'&&hasFile()?' checked':''}>Belege sichtbar in Google Drive ablegen (Ordner „Alle bedacht / Belege“, frei verschiebbar)</label></div>
   ${FSA?'<div class="f"><button class="o sm" data-act="dirpick">Belege-Ordner auf diesem PC wählen</button><span class="mu">neue Belege werden dort zusätzlich gespeichert</span></div>':''}
   <h3 style="margin-top:12px">Darstellung</h3><div class="f"><label style="flex-direction:row;gap:6px;font-size:15px;color:var(--tx)"><input type="checkbox" id="thm"${LS.get('ab.theme')==='off'?'':' checked'}>Anlass-Designs (Weihnachten, Ostern, Geburtstag)</label></div>
@@ -324,7 +328,7 @@ async function addBeleg(c,i,file){const isPdf=file.type==='application/pdf'||/\.
   if(!isPdf&&!/^image\//.test(file.type)){toast('Bitte ein Foto oder eine PDF-Datei wählen.');return null}
   if(isPdf&&file.size>5*1024*1024){toast('Die PDF ist größer als 5 MB.');return null}
   let blob;try{blob=isPdf?file:await shrink(file)}catch(e){blob=file}
-  const b={id:uid(),c,i,typ:isPdf?'pdf':'img',date:iso(new Date()),size:blob.size};
+  const b={id:uid(),c,i,typ:isPdf?'pdf':'img',date:iso(new Date()),size:blob.size,by:'ich'};
   try{await IDB.put(b.id,blob)}catch(e){toast('Beleg konnte auf diesem Gerät nicht gespeichert werden.');return null}
   put('belege',b);upBeleg(b.id).catch(()=>{});saveToDir(b,blob,false).catch(()=>{});return b}
 async function getBlob(b){let x=null;try{x=await IDB.get(b.id)}catch(e){}if(x)return x;if(b.drive&&tokOk()){x=await (await gf('/drive/v3/files/'+b.drive+'?alt=media')).blob();try{await IDB.put(b.id,x)}catch(e){}}return x}
@@ -334,11 +338,13 @@ async function dFolder(name,parent){const k='ab.df.'+(parent||'top')+'.'+name;le
   const j=await (await gf('/drive/v3/files?fields=files(id)&q='+encodeURIComponent(q))).json();id=j.files&&j.files[0]&&j.files[0].id;
   if(!id)id=(await (await gf('/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder',parents:[parent||'root']})})).json()).id;
   if(id)LS.set(k,id);return id}
-async function upBeleg(id){const b=S.belege[id];if(!b||b.drive||!tokOk())return;const vis=hasFile()&&LS.get('ab.vis')==='1';if(!vis&&mode!=='drive')return;
+async function upBeleg(id){const b=S.belege[id];if(!b||b.drive||!tokOk()||(b.by&&b.by!=='ich'))return;const shA=(S.anlaesse[belAnl(b)]||{}).share,vis=!!shA||hasFile()&&LS.get('ab.vis')==='1';if(!vis&&mode!=='drive')return;
   let blob=null;try{blob=await IDB.get(id)}catch(e){}if(!blob)return;let parents=['appDataFolder'];
   if(vis){const A=S.anlaesse[belAnl(b)]||{},f1=await dFolder('Alle bedacht'),f2=await dFolder('Belege',f1),f3=await dFolder((A.name||'Ohne Anlass').replace(/[\\/]/g,'-'),f2);parents=[f3]}
   const fd=new FormData();fd.append('metadata',new Blob([JSON.stringify({name:belName(b),parents})],{type:'application/json'}));fd.append('file',blob);
-  const r=await (await gf('/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',body:fd})).json();if(r.id&&S.belege[id])put('belege',Object.assign({},S.belege[id],{drive:r.id,vis}))}
+  const r=await (await gf('/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink',{method:'POST',body:fd})).json();
+  if(r.id&&shA)for(const m of (shA.members||[]).filter(m=>m!==ME()))await gf('/drive/v3/files/'+r.id+'/permissions?sendNotificationEmail=false',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:'reader',type:'user',emailAddress:m})}).catch(()=>{});
+  if(r.id&&S.belege[id])put('belege',Object.assign({},S.belege[id],{drive:r.id,vis,web:r.webViewLink||''}))}
 const FSA=!!window.showDirectoryPicker;
 async function saveToDir(b,blob,ask){let h=null;try{h=await IDB.get('__dir')}catch(e){}if(!h||!h.queryPermission)return false;let p=await h.queryPermission({mode:'readwrite'});if(p!=='granted'&&ask)p=await h.requestPermission({mode:'readwrite'});if(p!=='granted')return false;
   const A=S.anlaesse[belAnl(b)]||{},sub=await h.getDirectoryHandle((A.name||'Ohne Anlass').replace(/[\\/:*?"<>|]/g,'-'),{create:true}),fh=await sub.getFileHandle(belName(b),{create:true}),w=await fh.createWritable();await w.write(blob);await w.close();return true}
@@ -359,10 +365,10 @@ async function ocr(id){const box=$('#ocrbox');if(box)box.innerHTML='<span class=
   catch(e){const bx=$('#ocrbox');if(bx)bx.innerHTML='<span class="mu">Texterkennung nicht verfügbar (Internetverbindung nötig).</span>'}}
 async function dlgBeleg(id){const b=S.belege[id];if(!b)return;const o=belItem(b)||{},ti=(b.typ==='pdf'?'📄 ':'🧾 ')+(o.titel||'Beleg');openDlg(ti,'<div class="mu">Lade …</div>');
   let x=null;try{x=await getBlob(b)}catch(e){}const url=x?URL.createObjectURL(x):'';
-  openDlg(ti,`${!x?'<div class="mu">Der Beleg ist auf diesem Gerät nicht vorhanden'+(b.drive?' – bitte über die Einstellungen bei Google anmelden.':'.')+'</div>':b.typ==='pdf'?`<a href="${url}" target="_blank" rel="noopener" class="lk" style="font-size:16px">📄 PDF öffnen</a>`:`<img src="${url}" alt="Beleg" style="max-width:100%;max-height:55vh;display:block;margin:0 auto;border-radius:6px">`}
+  openDlg(ti,`${!x&&b.web?`<div class="mu">Beleg von ${esc(pn(b.by||'ich'))}</div><a class="b" href="${esc(safeUrl(b.web)||'#')}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block;margin-top:6px">In Google Drive öffnen</a>`:!x?'<div class="mu">Der Beleg ist auf diesem Gerät nicht vorhanden'+(b.drive?' – bitte über die Einstellungen bei Google anmelden.':'.')+'</div>':b.typ==='pdf'?`<a href="${url}" target="_blank" rel="noopener" class="lk" style="font-size:16px">📄 PDF öffnen</a>`:`<img src="${url}" alt="Beleg" style="max-width:100%;max-height:55vh;display:block;margin:0 auto;border-radius:6px">`}
   <div class="mu" style="margin-top:6px;word-break:break-all">${esc(belName(b))}</div>
   ${x&&b.typ==='img'?`<div id="ocrbox" style="margin-top:8px"><button class="lk" data-act="ocr" data-v="${esc(id)}">🔎 Betrag aus Foto lesen</button></div>`:''}
-  <div class="f" style="justify-content:space-between;margin-top:12px">${x?`<button class="o" data-act="bsave" data-v="${esc(id)}">Sichern …</button>`:''}<button class="d sm" data-act="bdel" data-v="${esc(id)}">${armDel===id?'Wirklich löschen?':'Löschen'}</button><button class="b" data-act="close">Fertig</button></div>`)}
+  <div class="f" style="justify-content:space-between;margin-top:12px">${x?`<button class="o" data-act="bsave" data-v="${esc(id)}">Sichern …</button>`:''}${(b.by||'ich')==='ich'?`<button class="d sm" data-act="bdel" data-v="${esc(id)}">${armDel===id?'Wirklich löschen?':'Löschen'}</button>`:''}<button class="b" data-act="close">Fertig</button></div>`)}
 let bfilt='alle';
 function vBelege(){if(!cur)return vCockpit();
   const l=Object.values(S.belege).filter(b=>belItem(b)&&belAnl(b)===cur).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
@@ -378,7 +384,7 @@ function vBelege(){if(!cur)return vCockpit();
 /* ---------- Reise ---------- */
 const BT={unterkunft:['🏨','Unterkunft'],anreise:['🚆','Anreise'],mietwagen:['🚗','Mietwagen'],restaurant:['🍽','Restaurant'],aktivitaet:['🎟','Aktivität / Tickets']};
 const KAT={'':'– ohne –',essen:'Essen & Trinken',eintritt:'Eintritt',fahrt:'Fahrt / Tanken',einkauf:'Einkauf',sonst:'Sonstiges'};
-const teiln=a=>['ich'].concat(bedOf(a).map(b=>b.person));
+const teiln=a=>[...new Set(['ich'].concat(bedOf(a).map(b=>b.person)))];
 const payerOf=b=>{const o=belItem(b)||{};return b.c==='buch'?(o.zahlt||'ich'):b.c==='ausg'?(o.von||'ich'):norm(o).besorger};
 const buchOf=a=>Object.values(S.buch).filter(x=>x.anlass===a);
 const ausgOf=a=>Object.values(S.ausg).filter(x=>x.anlass===a);
@@ -414,7 +420,7 @@ function vReise(){const A=S.anlaesse[cur];if(!A)return vCockpit();const dt=daysT
   const K=kasse(cur),as=ausgOf(cur).sort((x,y)=>(y.datum||'').localeCompare(x.datum||''));
   return `<div class="card"><div class="f">${anlassSelect()}${dt!==null?`<span class="mu">${dt>=0?'🧭 noch '+dt+(dt===1?' Tag':' Tage')+' bis zur Abreise':'unterwegs / vorbei'}</span>`:''}</div>
   <div class="f" style="margin-top:6px"><span>${esc(A.ziel||'Ziel?')}${A.datum?' · '+fd(A.datum)+(A.bis?' – '+fd(A.bis):''):''}</span><button class="lk" data-act="ared" data-v="${esc(cur)}">Reisedaten ändern</button></div>
-  <div class="mu">Mitreisende: ${esc(T.map(pn).join(', '))} <button class="lk" data-act="tab" data-v="personen">ändern</button></div>
+  <div class="mu">Mitreisende: ${esc(T.map(pn).join(', '))} <button class="lk" data-act="mitadd">ändern</button></div>
   <div class="f" style="margin-top:4px">${searchLinks(A).join('')}<button class="lk" data-act="tshare">Stand teilen</button></div></div>
   <div class="card"><div class="f" style="justify-content:space-between"><h3 style="margin:0">Buchungen</h3></div><div class="f" style="margin-top:6px">${Object.entries(BT).map(([k,v])=>`<button class="fc" data-act="bnew" data-x="${k}">+ ${v[0]} ${v[1].split(' ')[0]}</button>`).join('')}</div>
   ${fehlt.length?`<div class="mu" style="margin-top:6px">Noch keine ${fehlt.map(k=>BT[k][1]).join(' und keine ')}.</div>`:''}</div>
@@ -424,9 +430,7 @@ function vReise(){const A=S.anlaesse[cur];if(!A)return vCockpit();const dt=daysT
   ${days.length?`<details class="card"${dt!==null&&dt<=3?' open':''}><summary><h3>📅 Tagesplan (${days.length} Tage)</h3> <span class="mu">anzeigen</span></summary>${plan}</details>`:''}
   <div class="card"><div class="f" style="justify-content:space-between"><h3 style="margin:0">Ausgaben unterwegs (${as.length})</h3><button class="b sm" data-act="anew">+ Ausgabe</button></div>
   ${as.map(x=>r3('ausg',x.id,x.titel||'Ausgabe',esc((x.datum?fd(x.datum)+' · ':'')+((x.von||'ich')==='ich'?'ich habe bezahlt':pn(x.von)+' hat bezahlt')+(x.kat?' · '+KAT[x.kat]:'')+(x.teil==='best'?' · geteilt mit '+(x.mit||[]).length:x.teil==='fest'?' · feste Beträge':'')),'',cost(x))+lks([belOf('ausg',x.id).length?'<span class="mu">🧾 Beleg</span>':''])).join('')||'<div class="mu">Restaurant, Museum, Tanken … einfach mit „+ Ausgabe“ eintragen.</div>'}</div>
-  <div class="card"><h3>💰 Reisekasse</h3><div class="mu">Gesamt ${eur(K.tot)}${K.offen?' · dazu '+eur(K.offen)+' gebucht, aber noch nicht bezahlt':''}</div>
-  ${Object.entries(K.bal).map(([p,v])=>`<div class="f" style="justify-content:space-between;margin:2px 0"><span>${esc(pn(p))}</span><span class="${v<-0.004?'':'mu'}">${Math.abs(v)<0.005?'ausgeglichen':v>0?'bekommt '+eur(v):'zahlt '+eur(-v)}</span></div>`).join('')}
-  ${K.tr.length?`<h3 style="margin-top:10px">Endabrechnung</h3>${K.tr.map(t=>`<div class="f" style="justify-content:space-between;margin:4px 0"><span>${esc(pn(t.von))} → ${esc(pn(t.an))}: <b style="font-weight:500">${eur(t.amt)}</b></span><label class="cq"><input type="checkbox" data-kq="${esc(t.key)}"${t.ok?' checked':''}>Bezahlt?</label></div>`).join('')}<div class="f"><button class="o sm" data-act="kshare">In WhatsApp teilen</button></div>`:K.tot?'<div class="mu" style="margin-top:6px">✓ Alles ausgeglichen.</div>':''}</div>`}
+  <div class="card" data-act="tab" data-v="geld" style="cursor:pointer"><div class="f" style="justify-content:space-between"><b style="font-weight:500">💰 Reisekasse ${eur(K.tot)}</b><span class="lk">ansehen im Reiter Geld ›</span></div>${(v=>Math.abs(v)<0.005?'':`<div class="mu">Ich ${v>0?'bekomme '+eur(v):'zahle '+eur(-v)}</div>`)(K.bal.ich||0)}</div>`}
 function teilHtml(c,o){const T=teiln(o.anlass),at=f=>`data-c="${c}" data-i="${esc(o.id)}" data-f="${f}"`;
   return `<div class="f"><label>Aufteilen<select ${at('teil')}>${opts({alle:'gleich auf alle',best:'auf bestimmte',fest:'feste Beträge'},o.teil||'alle')}</select></label></div>
   ${o.teil==='best'?`<div class="f">${T.map(p=>`<label class="cq"><input type="checkbox" ${at('mit:'+p)}${(o.mit||T).includes(p)?' checked':''}>${esc(pn(p))}</label>`).join('')}</div>`:''}
@@ -469,8 +473,148 @@ function parseBooking(tx){const t=String(tx||''),r={},lo=t.toLowerCase();
   const ad=t.match(/([A-ZÄÖÜ][\wäöüßÄÖÜ.\-]*(?: [\wäöüßÄÖÜ.\-]+)*?\s?(?:straße|strasse|str\.|gasse|platz|weg|allee|ring|damm)\s*\d+[a-z]?\s*,?\s*\d{4,5}\s+[A-ZÄÖÜ][\wäöüß\-]+)/i);if(ad)r.adr=ad[1].trim();
   return r}
 
+function vCockpitTrip(){const A=S.anlaesse[cur],dt=daysTo(A.datum),bs=buchOf(cur),K=kasse(cur),T=teiln(cur),bed=bedOf(cur).sort((x,y)=>pname(x).localeCompare(pname(y)));
+  const td=todos().filter(t=>t.prio<=4).length,fehlt=['unterkunft','anreise'].filter(k=>!bs.some(x=>x.typ===k)).length,offen=bs.filter(x=>x.status!=='bezahlt').length,ok=!fehlt&&!offen&&bs.length;
+  const bud=Number(A.budget)||0,sum=K.tot+K.offen;
+  const frei=Object.values(S.personen).filter(p=>!bed.some(b=>b.person===p.id)).sort((x,y)=>x.name.localeCompare(y.name));
+  return `<div class="card"><div class="f">${anlassSelect()}${dt!==null?`<span class="mu">${dt>=0?'🧭 noch '+dt+(dt===1?' Tag':' Tage')+' bis zur Abreise':'vorbei'}</span>`:''}</div>
+  <div class="f" style="justify-content:space-between"><div class="banner ${ok?'ok':'no'}">Alles gebucht? ${ok?'✔ Ja':'Noch nicht – '+(fehlt+offen)+' offen'}</div><button class="b" data-act="tshare">Stand teilen</button></div>
+  ${dt!==null&&dt<-14&&!A.arch&&!A.archAsk?`<div style="margin:6px 0;padding:8px 10px;background:var(--bg);border-radius:8px">${esc(A.name)} ist vorbei – abschließen? <button class="lk" data-act="archq" data-v="${esc(A.id)}">Abschließen</button><button class="lk" data-act="archlater" data-v="${esc(A.id)}" style="margin-left:14px">Später</button></div>`:''}${A.arch?'<div class="mu" style="margin:4px 0">🗄 Archiviert – nur zum Ansehen. Unter „Anlässe“ wieder aktivieren.</div>':''}
+  ${shareLine()}<div class="mu" style="margin-top:4px">${esc(A.ziel||'')}${A.ziel?' · ':''}${T.length} Mitreisende · Buchungen: ${bs.filter(x=>x.status==='bezahlt').length} von ${bs.length} bezahlt</div>
+  ${bud?`<div class="mu" style="margin-top:8px">Budget: ${eur(sum)} von ${eur(bud)}</div><div class="bar${sum>bud?' over':''}"><i style="width:${Math.min(100,sum/bud*100)}%"></i></div>`:`<div class="mu" style="margin-top:8px">Kosten bisher: ${eur(sum)}</div>`}
+  <div class="f" style="margin-top:6px"><button class="o sm" data-act="tab" data-v="reise">🧭 Zur Reise</button></div></div>
+  <div class="card"><h3>Mitreisende (${T.length})</h3><div class="row"><div class="grow">Ich</div><div class="mu">${(v=>Math.abs(v)<0.005?'':v>0?'bekomme '+eur(v):'zahle '+eur(-v))(K.bal.ich||0)}</div></div>
+  ${bed.map(b=>`<div class="row" data-act="mit" data-v="${esc(b.id)}"><div class="grow">${esc(pname(b))}</div><div class="mu">${(v=>Math.abs(v)<0.005?'':v>0?'bekommt '+eur(v):'zahlt '+eur(-v))(K.bal[b.person]||0)}</div></div>`).join('')}
+  <form id="qpf" class="f" style="margin-top:10px"><input id="qp" placeholder="+ Mitreisende hinzufügen" enterkeyhint="done" style="flex:1"><button class="o sm" type="submit">Hinzufügen</button></form>
+  ${frei.length?`<div class="f" style="margin-top:4px">${frei.map(p=>`<button class="o sm" data-act="padd" data-v="${esc(p.id)}">+ ${esc(p.name)}</button>`).join('')}</div>`:''}</div>
+  ${todoCard()}`}
+function dlgMit(id){const b=S.bed[id];if(!b)return;const p=S.personen[b.person]||{},K=kasse(b.anlass),v=K.bal[b.person]||0,pid=b.person;
+  const tr=K.tr.filter(t=>t.von===pid||t.an===pid);
+  openDlg(pname(b),`<div class="f"><label>Telefon / WhatsApp<input value="${esc(p.tel||'')}" data-c="personen" data-i="${esc(pid)}" data-f="tel"></label><label style="flex:1">E-Mail<input type="email" value="${esc(p.mail||'')}" data-c="personen" data-i="${esc(pid)}" data-f="mail"></label></div>
+  <div style="margin-top:8px">Reisekasse: <b style="font-weight:500">${Math.abs(v)<0.005?'ausgeglichen':v>0?'bekommt '+eur(v):'zahlt '+eur(-v)}</b></div>
+  ${tr.map(t=>`<div class="mu">${esc(pn(t.von))} → ${esc(pn(t.an))}: ${eur(t.amt)}${t.ok?' ✓ bezahlt':''}</div>`).join('')}
+  <div class="f" style="justify-content:space-between;margin-top:14px"><button class="d sm" data-act="mitdel" data-v="${esc(id)}">${armDel===id?'Wirklich entfernen?':'Von der Reise entfernen'}</button><button class="b" data-act="close">Fertig</button></div>`)}
+function kasseCard(){const K=kasse(cur);
+  return `<div class="card"><h3>💰 Reisekasse</h3><div class="mu">Gesamt ${eur(K.tot)}${K.offen?' · dazu '+eur(K.offen)+' gebucht, aber noch nicht bezahlt':''}</div>
+  ${Object.entries(K.bal).map(([p,v])=>`<div class="f" style="justify-content:space-between;margin:2px 0"><span>${esc(pn(p))}</span><span class="${v<-0.004?'':'mu'}">${Math.abs(v)<0.005?'ausgeglichen':(p==='ich'?(v>0?'bekomme ':'zahle '):(v>0?'bekommt ':'zahlt '))+eur(Math.abs(v))}</span></div>`).join('')}
+  ${K.tr.length?`<h3 style="margin-top:10px">Endabrechnung</h3>${K.tr.map(t=>`<div class="f" style="justify-content:space-between;margin:4px 0"><span>${esc(pn(t.von))} → ${esc(pn(t.an))}: <b style="font-weight:500">${eur(t.amt)}</b></span><label class="cq"><input type="checkbox" data-kq="${esc(t.key)}"${t.ok?' checked':''}>Bezahlt?</label></div>`).join('')}<div class="f"><button class="o sm" data-act="kshare">In WhatsApp teilen</button></div>`:K.tot?'<div class="mu" style="margin-top:6px">✓ Alles ausgeglichen.</div>':'<div class="mu" style="margin-top:6px">Noch keine bezahlten Buchungen oder Ausgaben.</div>'}</div>`}
+
+/* ---------- Gemeinsam planen ---------- */
+const ME=()=>(LS.get('ab.me')||'').toLowerCase();
+async function whoAmI(){if(ME())return ME();const j=await (await gf('/drive/v3/about?fields=user(emailAddress,displayName)')).json();const m=((j.user||{}).emailAddress||'').toLowerCase();if(m){LS.set('ab.me',m);LS.set('ab.meName',(j.user||{}).displayName||'')}return m}
+const shOn=a=>!!((S.anlaesse[a]||{}).share);
+const mName=m=>{if(m===ME())return 'Ich';const p=Object.values(S.personen).find(x=>(x.mail||'').toLowerCase()===m);return p?p.name:m.split('@')[0]};
+const memberPid=pid=>{if(pid==='ich')return true;const p=S.personen[pid];if(!p||!p.mail)return false;return Object.values(S.anlaesse).some(a=>a.share&&a.share.members.includes(p.mail.toLowerCase()))};
+const isMemberOf=(a,pid)=>{const sh=(S.anlaesse[a]||{}).share;if(!sh)return false;if(pid==='ich')return true;const p=S.personen[pid];return !!(p&&p.mail&&sh.members.includes(p.mail.toLowerCase()))};
+function isPriv(g){if(g.priv===true)return true;if(g.priv===false)return false;const b=S.bed[g.bed];return !!b&&isMemberOf(b.anlass,b.person)}
+function privBox(g){const a=anl(g);if(!shOn(a))return '';return `<label class="cq" style="margin:2px 0 6px"><input type="checkbox" data-gpriv="${esc(g.id)}"${isPriv(g)?' checked':''}>🔒 Nur für mich (Mitplaner sehen dieses Geschenk nicht)</label>`}
+function shareLine(){const A=S.anlaesse[cur];if(!A||!A.share)return '';const o=A.share.members.filter(m=>m!==ME());return `<div class="mu" style="margin-top:4px">👥 gemeinsam mit ${esc(o.map(mName).join(', ')||'– noch niemand –')}${A.share.lost?' · <b style="font-weight:500">vom Ersteller beendet</b>':''}</div>`}
+function pKey(pid){if(pid==='ich')return 'u:'+ME();const p=S.personen[pid];if(!p)return 'x:'+pid;return p.mail?'u:'+p.mail.toLowerCase():'n:'+p.name.toLowerCase()}
+function pLocal(key,info){if(!key)return key;if(key==='u:'+ME())return 'ich';if(key.startsWith('x:'))return key.slice(2);
+  const ps=Object.values(S.personen);let p=null;
+  if(key.startsWith('u:')){const m=key.slice(2);p=ps.find(x=>(x.mail||'').toLowerCase()===m);if(!p&&info&&info.name)p=ps.find(x=>!x.mail&&x.name.toLowerCase()===info.name.toLowerCase());if(p&&!p.mail){p=Object.assign({},p,{mail:m});put('personen',p)}}
+  else p=ps.find(x=>x.name.toLowerCase()===key.slice(2));
+  if(!p){p={id:uid(),name:(info&&info.name)||key.slice(2).split('@')[0].replace(/^./,c=>c.toUpperCase()),kanal:'offen',gstd:'offen'};if(key.startsWith('u:'))p.mail=key.slice(2);if(info)['tel','adr','notiz'].forEach(k=>{if(info[k])p[k]=info[k]});put('personen',p)}
+  else if(info){const u={};['tel','adr','notiz'].forEach(k=>{if(info[k]&&!p[k])u[k]=info[k]});if(Object.keys(u).length)put('personen',Object.assign({},p,u))}
+  return p.id}
+function mapRefs(c,o,f){o=JSON.parse(JSON.stringify(o));
+  if(c==='bed')o.person=f(o.person);
+  if(c==='gesch'||c==='aufg'){if(c==='gesch'){o=Object.assign({teil:'prozent',besorger:'ich',schenker:[{p:'ich',w:'100',bez:false}]},o)}if(o.schenker)o.schenker=o.schenker.map(x=>Object.assign({},x,{p:f(x.p)}));if(o.besorger)o.besorger=f(o.besorger);if(o.wer)o.wer=f(o.wer)}
+  if(c==='buch'){o.wer=f(o.wer||'ich');o.zahlt=f(o.zahlt||'ich')}
+  if(c==='ausg')o.von=f(o.von||'ich');
+  if(c==='belege')o.by=f(o.by||'ich');
+  if(c==='buch'||c==='ausg'){if(o.mit)o.mit=o.mit.map(f);if(o.fest){const n={};Object.entries(o.fest).forEach(([k,v])=>n[f(k)]=v);o.fest=n}}
+  if(c==='anlaesse'){delete o.arch;delete o.archAsk;if(o.erl){const n={};Object.entries(o.erl).forEach(([k,v])=>{const m=k.match(/^(.*)>(.*)\|(.*)$/);if(m)n[f(m[1])+'>'+f(m[2])+'|'+m[3]]=v});o.erl=n}}
+  return o}
+const SHC=['anlaesse','bed','gesch','aufg','buch','ausg','belege','laeden'];
+function shScope(a){const A=S.anlaesse[a],trip=themeOf(A)==='trip',r={};SHC.forEach(c=>r[c]={});r.anlaesse[a]=A;
+  Object.values(S.bed).filter(b=>b.anlass===a&&(trip||!isMemberOf(a,b.person))).forEach(b=>r.bed[b.id]=b);
+  Object.values(S.gesch).filter(g=>r.bed[g.bed]&&!isPriv(g)).forEach(g=>r.gesch[g.id]=g);
+  Object.values(S.aufg).filter(x=>x.anlass===a).forEach(x=>r.aufg[x.id]=x);
+  ['buch','ausg'].forEach(c=>Object.values(S[c]).filter(x=>x.anlass===a).forEach(x=>r[c][x.id]=x));
+  Object.values(S.belege).filter(b=>r[b.c]&&r[b.c][b.i]).forEach(b=>r.belege[b.id]=b);
+  [...Object.values(r.gesch),...Object.values(r.aufg)].forEach(x=>{if(x.laden&&S.laeden[x.laden])r.laeden[x.laden]=S.laeden[x.laden]});
+  return r}
+function exportShared(a,prev){const sc=shScope(a),recs={},people={},refs=new Set(),f=pid=>{refs.add(pid);return pKey(pid)};
+  SHC.forEach(c=>{recs[c]={};Object.values(sc[c]).forEach(o=>recs[c][o.id]=mapRefs(c,o,f))});
+  refs.forEach(pid=>{const k=pKey(pid);if(pid==='ich')people[k]={name:LS.get('ab.meName')||'Mitplaner'};else{const p=S.personen[pid];if(p)people[k]={name:p.name,tel:p.tel||'',adr:p.adr||'',notiz:p.notiz||''}}});
+  (prev&&prev.people||{});Object.entries((prev&&prev.people)||{}).forEach(([k,v])=>{if(!people[k])people[k]=v});
+  const del={},lk='ab.sh.'+a;let last={};try{last=JSON.parse(LS.get(lk)||'{}')}catch(e){}
+  SHC.forEach(c=>{del[c]=Object.assign({},((prev&&prev.del)||{})[c]||{});
+    (last[c]||[]).forEach(id=>{if(recs[c][id])return;const t=(DEL[c]||{})[id]||((S[c][id]&&S[c][id]._t||Date.now())-1);if(!(del[c][id]>=t))del[c][id]=t});
+    Object.keys(recs[c]).forEach(id=>{if(del[c][id]&&(recs[c][id]._t||0)>del[c][id])delete del[c][id]})});
+  const now={};SHC.forEach(c=>now[c]=Object.keys(recs[c]));LS.set(lk,JSON.stringify(now));
+  return {v:1,app:'alle-bedacht',recs,del,people}}
+function importShared(a,j){if(!j||!j.recs)return;const f=k=>pLocal(k,(j.people||{})[k]);
+  SHC.forEach(c=>{Object.values(j.recs[c]||{}).forEach(r=>{const L=S[c][r.id];if(L&&(L._t||0)>=(r._t||0))return;if((DEL[c]||{})[r.id]>=(r._t||0))return;
+      const o=mapRefs(c,r,f);if(c==='anlaesse'&&L){o.arch=L.arch;o.archAsk=L.archAsk}if(c==='gesch'&&L&&L.priv===true)return;S[c][r.id]=o});
+    Object.entries((j.del||{})[c]||{}).forEach(([id,t])=>{const L=S[c][id];if(L&&(L._t||0)<=t){if(c==='belege')IDB.del(id).catch(()=>{});delete S[c][id]}if(!L||(L._t||0)<=t){DEL[c]=DEL[c]||{};if(!(DEL[c][id]>=t))DEL[c][id]=t}})});
+  ensureTripBeds(a)}
+function ensureTripBeds(a){const A=S.anlaesse[a];if(!A||!A.share||themeOf(A)!=='trip')return;
+  A.share.members.filter(m=>m!==ME()).forEach(m=>{const pid=pLocal('u:'+m,null);if(!Object.values(S.bed).some(b=>b.anlass===a&&b.person===pid)){const id='mb_'+a+'_'+m.replace(/[^\w]/g,'_');if(!S.bed[id])put('bed',{id,anlass:a,person:pid,kanal:'keiner',gstat:'offen',gmod:'keins'})}})}
+async function syncShared(a){const A=S.anlaesse[a],sh=A&&A.share;if(!sh||sh.lost||!tokOk())return;
+  let rt='',j=null;try{rt=await (await gf('/drive/v3/files/'+sh.file+'?alt=media',{cache:'no-store'})).text();j=JSON.parse(rt||'{}')}
+  catch(e){if(e.message==='404'||e.message==='403'){const L=S.anlaesse[a];if(L){S.anlaesse[a]=Object.assign({},L,{share:Object.assign({},L.share,{lost:true}),_t:Date.now()});persist()}return}throw e}
+  importShared(a,j);persist();const out=exportShared(a,j);const o2=JSON.stringify(out);
+  if(o2!==rt)await gf('/upload/drive/v3/files/'+sh.file+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body:o2})}
+async function syncAllShared(){const l=Object.values(S.anlaesse).filter(a=>a.share&&!a.share.lost);if(!l.length)return;await whoAmI();for(const a of l)await syncShared(a.id).catch(()=>{})}
+const inviteLink=a=>REDIR()+'#join='+((S.anlaesse[a]||{}).share||{}).file;
+const inviteText=a=>{const A=S.anlaesse[a]||{};return `Hallo! Ich plane „${A.name}“ in der App „Alle bedacht“ und lade dich ein, mitzuplanen.\n\nSo geht's: Link antippen, mit deinem Google-Konto anmelden, die Datei „Alle bedacht – ${A.name}“ antippen und „Auswählen“ drücken. Fertig.\n\n${inviteLink(a)}`};
+function dlgShare(a){const A=S.anlaesse[a];if(!A)return;
+  if(mode!=='drive'){openDlg('Gemeinsam planen',`<div>Gemeinsames Planen läuft über Google Drive. Bitte zuerst in den Einstellungen „Google Drive“ wählen und anmelden.</div><div class="f" style="justify-content:flex-end;margin-top:12px"><button class="b" data-act="sett">Einstellungen öffnen</button></div>`);return}
+  const sh=A.share,own=!sh||sh.owner===ME(),mem=sh?sh.members:[];
+  const sug=bedOf(a).map(b=>S.personen[b.person]).filter(p=>p&&p.mail&&!mem.includes(p.mail.toLowerCase()));
+  openDlg('👥 '+A.name+' gemeinsam planen',`${sh&&sh.lost?'<div style="margin-bottom:8px"><b style="font-weight:500">Der Ersteller hat das gemeinsame Planen beendet.</b> Ihre Einträge bleiben erhalten.</div>':''}
+  ${sh?`<div class="mu">Mitplaner</div>${mem.map(m=>`<div class="f" style="justify-content:space-between;margin:2px 0"><span>${esc(mName(m))}${m!==mName(m).toLowerCase()&&m!==ME()?' <span class="mu">'+esc(m)+'</span>':''}${m===sh.owner?' <span class="mu">(Ersteller)</span>':''}</span>${own&&m!==ME()?`<button class="lk" data-act="shrm" data-x="${esc(a+'|'+m)}">${armDel===a+'|'+m?'Wirklich entfernen?':'entfernen'}</button>`:''}</div>`).join('')}`:'<div class="mu">Alle Eingeladenen sehen denselben Stand und können mitplanen. Geschenke für eingeladene Personen bleiben automatisch privat („🔒 Nur für mich“).</div>'}
+  ${sh&&sh.lost?'':`<form id="shf" class="f" style="margin-top:10px"><input id="shm" type="email" placeholder="E-Mail (Google-Konto)" style="flex:1"><button class="b" type="submit">Einladen</button></form>
+  ${sug.length?`<div class="f" style="margin-top:4px">${sug.map(p=>`<button class="o sm" data-act="shinv" data-v="${esc(p.mail)}">+ ${esc(p.name)}</button>`).join('')}</div>`:''}
+  <div class="mu" style="margin-top:6px">Die Person bekommt eine Mail von Google. Zusätzlich können Sie den Link per WhatsApp schicken.</div>`}
+  <div id="shmsg" class="mu" style="margin-top:6px"></div>
+  <div class="f" style="justify-content:space-between;margin-top:12px">${sh&&!sh.lost?`<button class="o" data-act="shsend" data-v="${esc(a)}">Link per WhatsApp</button>`:'<span></span>'}<button class="b" data-act="close">Fertig</button></div>`);
+  const f=$('#shf');if(f)f.addEventListener('submit',ev=>{ev.preventDefault();shareInvite(($('#shm').value||'').trim())});shCur=a}
+let shCur=null;
+async function shareInvite(mail){const a=shCur,A=S.anlaesse[a];mail=(mail||'').toLowerCase();const msg=x=>{const e=$('#shmsg');if(e)e.textContent=x};
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)){msg('Bitte eine gültige E-Mail-Adresse eingeben.');return}
+  if(!tokOk()||!hasFile()){msg('Bitte kurz bei Google anmelden …');try{await login(false,curScope(),'drive')}catch(e){msg('Anmeldung nicht abgeschlossen.');return}}
+  try{msg('Einen Moment …');const me=await whoAmI();if(mail===me){msg('Das sind Sie selbst.');return}
+    let sh=A.share;
+    if(!sh){const fd=new FormData(),par=await dFolder('Alle bedacht');fd.append('metadata',new Blob([JSON.stringify({name:'Alle bedacht – '+A.name,mimeType:'application/json',parents:[par]})],{type:'application/json'}));fd.append('file',new Blob(['{}'],{type:'application/json'}));
+      const r=await (await gf('/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',body:fd})).json();sh={file:r.id,owner:me,members:[me]}}
+    if(sh.members.includes(mail)){msg(mName(mail)+' ist schon dabei.');return}
+    await gf('/drive/v3/files/'+sh.file+'/permissions?sendNotificationEmail=true&emailMessage='+encodeURIComponent(inviteText(a).replace(/#join=.*$/,'')+(REDIR()+'#join='+sh.file)),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:'writer',type:'user',emailAddress:mail})});
+    sh=Object.assign({},sh,{members:sh.members.concat(mail)});put('anlaesse',Object.assign({},S.anlaesse[a],{share:sh}));
+    if(!Object.values(S.personen).some(p=>(p.mail||'').toLowerCase()===mail))pLocal('u:'+mail,null);
+    for(const b of Object.values(S.belege).filter(x=>belAnl(x)===a&&x.drive&&(x.by||'ich')==='ich'))await gf('/drive/v3/files/'+b.drive+'/permissions?sendNotificationEmail=false',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:'reader',type:'user',emailAddress:mail})}).catch(()=>{});
+    ensureTripBeds(a);await syncShared(a);dlgShare(a);const e=$('#shmsg');if(e)e.textContent='✓ '+mName(mail)+' ist eingeladen. Google schickt eine Mail – oder Sie schicken den Link per WhatsApp.';render()}
+  catch(e){msg('Einladen hat nicht geklappt ('+e.message+'). Ist die Adresse ein Google-Konto?')}}
+async function shareRemove(a,mail){const A=S.anlaesse[a];if(!A||!A.share)return;
+  try{const j=await (await gf('/drive/v3/files/'+A.share.file+'/permissions?fields=permissions(id,emailAddress)')).json();const p=(j.permissions||[]).find(x=>(x.emailAddress||'').toLowerCase()===mail);if(p)await gf('/drive/v3/files/'+A.share.file+'/permissions/'+p.id,{method:'DELETE'})}catch(e){}
+  put('anlaesse',Object.assign({},S.anlaesse[a],{share:Object.assign({},A.share,{members:A.share.members.filter(m=>m!==mail)})}));await syncShared(a).catch(()=>{});dlgShare(a);render()}
+async function leaveShare(a){const A=S.anlaesse[a];if(!A)return;$('#dlg').close();
+  if(A.share&&!A.share.lost&&tokOk()){try{put('anlaesse',Object.assign({},A,{share:Object.assign({},A.share,{members:A.share.members.filter(m=>m!==ME())})}));await syncShared(a);
+    const j=await (await gf('/drive/v3/files/'+A.share.file+'/permissions?fields=permissions(id,emailAddress)')).json();const p=(j.permissions||[]).find(x=>(x.emailAddress||'').toLowerCase()===ME());if(p)await gf('/drive/v3/files/'+A.share.file+'/permissions/'+p.id,{method:'DELETE'})}catch(e){}}
+  const L=S.anlaesse[a];if(L)S.anlaesse[a]=Object.assign({},L,{share:null});LS.del('ab.sh.'+a);delAnlass(a,true);render();toast('Sie planen „'+A.name+'“ nicht mehr mit.')}
+async function ownerDelete(a){const A=S.anlaesse[a];if(A&&A.share&&A.share.owner===ME()&&tokOk())await gf('/drive/v3/files/'+A.share.file,{method:'DELETE'}).catch(()=>{});const L=S.anlaesse[a];if(L)S.anlaesse[a]=Object.assign({},L,{share:null});LS.del('ab.sh.'+a)}
+function dlgJoin(){if(!LS.get('ab.join'))return;
+  openDlg('👥 Einladung zum Mitplanen',`<div>Sie wurden eingeladen, einen Anlass gemeinsam zu planen.</div><ol style="padding-left:18px;margin:8px 0"><li>Mit Ihrem Google-Konto anmelden</li><li>Im Google-Fenster die Datei „Alle bedacht – …“ antippen und „Auswählen“ drücken</li></ol><div class="mu">Ihre eigenen Anlässe bleiben privat. Gespeichert wird in Ihrem eigenen Google Drive.</div><div id="jmsg" class="mu" style="margin-top:6px"></div>
+  <div class="f" style="justify-content:space-between;margin-top:12px"><button class="o" data-act="joinno">Später</button><button class="b" data-act="joinok">Einladung annehmen</button></div>`)}
+let pkP=null;const loadPicker=()=>pkP||(pkP=new Promise((res,rej)=>{const e=document.createElement('script');e.src='https://apis.google.com/js/api.js';e.onload=()=>gapi.load('picker',{callback:res,onerror:()=>rej(new Error('picker'))});e.onerror=()=>{pkP=null;rej(new Error('picker'))};document.head.appendChild(e)}));
+async function pickFile(id){if(window.__pickStub)return window.__pickStub(id);if(!CFG.apiKey)throw new Error('nokey');await loadPicker();
+  return new Promise(res=>{const v=new google.picker.DocsView(google.picker.ViewId.DOCS).setFileIds(id).setMode(google.picker.DocsViewMode.LIST);
+    new google.picker.PickerBuilder().addView(v).setOAuthToken(tok).setDeveloperKey(CFG.apiKey).setAppId(String(CFG.googleClientId).split('-')[0]).setTitle('Datei antippen und „Auswählen“').setCallback(d=>{if(d.action===google.picker.Action.PICKED)res(true);else if(d.action===google.picker.Action.CANCEL)res(false)}).build().setVisible(true)})}
+async function joinStart(){const id=LS.get('ab.join'),msg=x=>{const e=$('#jmsg');if(e)e.textContent=x};if(!id)return;
+  if(!CFG.googleClientId){msg('Google ist noch nicht eingerichtet (config.js).');return}
+  if(!tokOk()||!hasFile()){msg('Anmeldung …');try{await login(true,curScope(),'join');mode='drive';LS.set('ab.mode','drive')}catch(e){msg('Anmeldung nicht abgeschlossen.');return}}
+  try{await whoAmI();let ok=true;try{await gf('/drive/v3/files/'+id+'?fields=id')}catch(e){ok=false}
+    if(!ok){msg('Bitte im Google-Fenster die Datei antippen und „Auswählen“ drücken …');const p=await pickFile(id);if(!p){msg('Abgebrochen. Sie können es jederzeit erneut versuchen.');return}}
+    const j=JSON.parse(await (await gf('/drive/v3/files/'+id+'?alt=media',{cache:'no-store'})).text()||'{}');
+    const aid=Object.keys((j.recs||{}).anlaesse||{})[0];if(!aid)throw new Error('leer');
+    importShared(aid,j);const A=S.anlaesse[aid];if(A&&!(A.share&&A.share.members.includes(ME()))){S.anlaesse[aid]=Object.assign({},A,{share:Object.assign({},A.share||{file:id},{members:((A.share||{}).members||[]).concat(ME())}),_t:Date.now()})}
+    persist();LS.del('ab.join');mode='drive';LS.set('ab.mode','drive');cur=aid;LS.set('ab.cur',aid);$('#dlg').close();await syncShared(aid);sync();render();toast('Willkommen! Sie planen jetzt „'+(S.anlaesse[aid]||{}).name+'“ mit.')}
+  catch(e){msg(e.message==='nokey'?'Die App ist für Einladungen noch nicht fertig eingerichtet (API-Schlüssel fehlt). Bitte beim Ersteller melden.':'Die Einladung konnte nicht geöffnet werden ('+e.message+'). Haben Sie sich mit der eingeladenen Adresse angemeldet?')}}
+
 /* ---------- Logik ---------- */
-const bedOf=a=>Object.values(S.bed).filter(b=>b.anlass===a);
+const bedOf=a=>Object.values(S.bed).filter(b=>b.anlass===a&&b.person!=='ich');
 const giftsOf=b=>Object.values(S.gesch).filter(g=>g.bed===b);
 const pname=b=>(S.personen[b.person]||{}).name||'?';
 const cost=g=>Number(g.ist)||Number(g.plan)||0;
@@ -548,6 +692,8 @@ function dlgNewBes(){const pp=Object.values(S.personen).sort((x,y)=>x.name.local
   <div class="f"><label>Von wem<select id="bv">${pOpts('ich')}</select></label><label>Preis €<input id="bp" type="number" inputmode="decimal" min="0" step="0.01" style="width:100px"></label></div>
   <div class="f" style="justify-content:space-between;margin-top:12px"><button class="o" data-act="close">Abbrechen</button><button class="b" data-act="addbes">Anlegen</button></div>`)}
 function vGeld(){
+  if(cur&&S.anlaesse[cur]&&themeOf(S.anlaesse[cur])==='trip'&&!posten().some(x=>anl(x.g)===cur))return `<div class="card">${anlassSelect()}</div>`+kasseCard();
+  const TRIPG=cur&&S.anlaesse[cur]&&themeOf(S.anlaesse[cur])==='trip';
   const l=posten(),by={};l.filter(x=>!x.bez).forEach(x=>by[x.wer]=(by[x.wer]||0)+x.r*x.amt);
   const ks=Object.keys(by).filter(k=>Math.abs(by[k])>0.004).sort((a,b)=>pn(a).localeCompare(pn(b)));
   const zahl=ks.filter(k=>by[k]<0),nach=ks.filter(k=>by[k]>0),er=l.filter(x=>x.bez);
@@ -557,7 +703,7 @@ function vGeld(){
   const eH=er.map(x=>r3('geldp',x.wer,gInfo(x.g),esc(pn(x.wer))+' · '+(x.r>0?'an mich':'von mir'),'bezahlt',x.amt,1)+lks([])).join('');
   const tot=ks.reduce((a,k)=>a+by[k],0);
   return `<div class="card"><div class="banner ${tot>=0?'ok':'no'}" style="font-size:18px">Saldo: ${tot>=0?'+':''}${eur(tot)}</div><div class="mu">Plus = andere schulden mir · Minus = ich schulde</div></div>
-  ${sec('Zu zahlen',zahl.length,zH,'Sie schulden niemandem etwas.')}${sec('Nachhalten',nach.length,nH,'Niemand schuldet Ihnen etwas.')}${done(er.length,eH)}`;
+  ${sec('Zu zahlen',zahl.length,zH,'Ich schulde niemandem etwas.')}${sec('Nachhalten',nach.length,nH,'Niemand schuldet mir etwas.')}${done(er.length,eH)}${TRIPG?kasseCard():''}`;
 }
 function dlgGeldP(k){const xs=posten().filter(x=>x.wer===k);
   openDlg(pn(k),xs.map(x=>`<div class="row" style="cursor:default"><input type="checkbox" ${x.bez?'checked':''} data-c="${x.c}" data-i="${esc(x.g.id)}" data-f="s:${x.i}:bez" aria-label="bezahlt"><div class="grow"><div>${esc(gInfo(x.g))}</div><div class="mu">${esc(((S.anlaesse[anl(x.g)]||{}).name||''))} · ${x.r>0?'schuldet mir':'ich schulde'}</div></div><div>${eur(x.amt)}</div></div>`).join('')+`<div class="f" style="justify-content:flex-end;margin-top:10px"><button class="b" data-act="close">Fertig</button></div>`)}
@@ -599,7 +745,7 @@ function dlgAufg(id){
   <div class="f" style="justify-content:space-between;margin-top:14px"><button class="d" data-act="delaufg" data-v="${esc(id)}">${armDel===id?'Wirklich löschen?':'Löschen'}</button><button class="b" data-act="close">Fertig</button></div>`);
 }
 function standText(p,a,g){
-  const A=S.anlaesse[cur];if(!A)return '';const dt=daysTo(A.datum),L=[`*Alle bedacht – ${A.name}*`,'Stand '+new Date().toLocaleDateString('de-DE')+(dt!==null&&dt>=0?' · noch '+dt+' Tage':'')];
+  const A=S.anlaesse[cur];if(!A)return '';if(themeOf(A)==='trip')return tripText(a);const dt=daysTo(A.datum),L=[`*Alle bedacht – ${A.name}*`,'Stand '+new Date().toLocaleDateString('de-DE')+(dt!==null&&dt>=0?' · noch '+dt+' Tage':'')];
   {const c=cardStats(cur);if(c.n)L.push('✉ '+c.n+' Karten ('+c.post+' per Post) · noch '+c.offen+' zu schreiben')}
   if(a){const l=aufgOf(cur).sort((x,y)=>(x.frist||'9').localeCompare(y.frist||'9'));if(l.length){L.push('','*Aufgaben*');l.forEach(x=>L.push((x.status==='erledigt'?'✅':x.status==='arbeit'?'🔄':'⬜')+' '+x.titel+' – '+pn(x.wer)+(x.frist?' (bis '+fd(x.frist)+')':'')+(cost(x)?' · '+eur(cost(x)):'')))}}
   if(p){const bs=bedOf(cur);if(bs.length){L.push('','*Personen*');bs.forEach(b=>{const e=eval_(b);L.push({rot:'🔴',gelb:'🟡',gruen:'🟢'}[e.a]+' '+pname(b)+(e.o.length?': '+e.o.join(', '):''))})}}
@@ -610,6 +756,12 @@ function standText(p,a,g){
   if(A.budget){const sum=bedOf(cur).reduce((s,b)=>s+eval_(b).sum,0)+aufgOf(cur).reduce((s,x)=>s+myShare(x),0);L.push('','Budget: '+eur(sum)+' von '+eur(A.budget))}
   return L.join('\n');
 }
+function tripText(withA){const A=S.anlaesse[cur],dt=daysTo(A.datum),L=[`*${A.name}*`+(A.ziel?' – '+A.ziel:''),(A.datum?fd(A.datum)+(A.bis?' – '+fd(A.bis):''):'')+(dt!==null&&dt>=0?' · noch '+dt+(dt===1?' Tag':' Tage'):''),'Mitreisende: '+teiln(cur).map(pn).join(', ')];
+  const bs=buchOf(cur).sort((x,y)=>(x.von||'9').localeCompare(y.von||'9')||(x.zeit||'').localeCompare(y.zeit||''));
+  if(bs.length){L.push('','*Buchungen*');bs.forEach(x=>L.push((x.status==='bezahlt'?'✅':x.status==='reserviert'?'📌':'⬜')+' '+(BT[x.typ]||BT.aktivitaet)[0]+' '+(x.titel||(BT[x.typ]||BT.aktivitaet)[1])+(x.von?' · '+fd(x.von)+(x.zeit?' '+x.zeit:''):'')+((x.wer||'ich')!=='ich'?' – '+pn(x.wer):'')+(cost(x)?' · '+eur(cost(x)):'')+(x.nr?' · Nr. '+x.nr:'')))}
+  else L.push('','Noch keine Buchungen.');
+  if(withA!==false){const l=aufgOf(cur).filter(x=>x.status!=='erledigt');if(l.length){L.push('','*Noch zu erledigen*');l.forEach(x=>L.push('⬜ '+x.titel+' – '+pn(x.wer)+(x.frist?' (bis '+fd(x.frist)+')':'')))}}
+  const kt=kasseText(cur,true);if(kt)L.push('',kt);return L.join('\n')}
 function kasseText(a,short){const A=S.anlaesse[a]||{},K=kasse(a);if(!K.tot)return short?'':'*Reisekasse '+(A.name||'')+'*\nNoch keine Ausgaben.';
   const L=[short?'*Reisekasse*':'*Reisekasse '+(A.name||'')+'*','Gesamt: '+eur(K.tot)+' · pro Kopf im Schnitt '+eur(K.tot/teiln(a).length)];
   if(K.tr.length){L.push(short?'':'','Ausgleich:');K.tr.forEach(t=>L.push((t.ok?'✅ ':'⬜ ')+pn(t.von)+' → '+pn(t.an)+': '+eur(t.amt)))}else L.push('✓ Alles ausgeglichen');
@@ -624,7 +776,7 @@ function dlgStand(){
 function giftHtml(g0){
   const g=norm(g0),id=esc(g.id),sh=shares(g),c=cost(g),tot=sh.reduce((a,s)=>a+s.amt,0);
   const at=(f,x='')=>`data-c="gesch" data-i="${id}" data-f="${f}"${x}`;
-  return `<div class="gift"><div class="f"><input value="${esc(g.titel)}" placeholder="Was?" ${at('titel')} style="flex:1;min-width:160px">
+  return `<div class="gift">${privBox(g0)}<div class="f"><input value="${esc(g.titel)}" placeholder="Was?" ${at('titel')} style="flex:1;min-width:160px">
   <select ${at('status')}>${opts(STAT,g.status)}</select></div>
   <div class="f"><label>Geplant €<input type="number" min="0" step="0.01" value="${esc(g.plan||'')}" ${at('plan')} style="width:100px"></label>
   <label>Tatsächlich €<input type="number" min="0" step="0.01" value="${esc(g.ist||'')}" ${at('ist')} style="width:100px"></label>
@@ -641,7 +793,7 @@ function giftHtml(g0){
   <div class="f"><button class="b" data-act="mailgo" data-v="${id}">Auslesen</button><button class="o" data-act="mail" data-v="">Abbrechen</button><span class="mu" id="pmsg"></span></div></div>`:''}
   ${belegBlock('gesch',g.id)}
   ${(g.mails||[]).length?`<div class="mu" style="margin:4px 0">📧 ${g.mails.map(x=>`<a href="${esc(safeUrl(x.link))}" target="_blank" rel="noopener">${esc(x.subj)}</a>`).join(' · ')}</div>`:''}
-  <div class="f"><button class="b" data-act="gsearch" data-v="${id}">📧 In Gmail suchen</button><button class="o" data-act="mail" data-v="${id}">📋 Mail-Text einfügen</button>${safeUrl(g.link)?`<a href="${esc(g.link)}" target="_blank" rel="noopener">Shop öffnen</a>`:''}${safeUrl(g.track)?`<a href="${esc(g.track)}" target="_blank" rel="noopener">Sendung verfolgen</a>`:''}
+  <div class="f">${CFG.gmail?`<button class="b" data-act="gsearch" data-v="${id}">📧 In Gmail suchen</button>`:''}<button class="${CFG.gmail?'o':'b'}" data-act="mail" data-v="${id}">📋 Mail-Text einfügen</button>${safeUrl(g.link)?`<a href="${esc(g.link)}" target="_blank" rel="noopener">Shop öffnen</a>`:''}${safeUrl(g.track)?`<a href="${esc(g.track)}" target="_blank" rel="noopener">Sendung verfolgen</a>`:''}
   <button class="d" data-act="delg" data-v="${id}">${armDel===g.id?'Wirklich löschen?':'Löschen'}</button></div></div>`;
 }
 function anlassSelect(){
@@ -649,7 +801,8 @@ function anlassSelect(){
   return '<select data-act="pick">'+l.map(a=>`<option value="${esc(a.id)}"${a.id===cur?' selected':''}>${esc(a.name)}</option>`).join('')+'</select>';
 }
 function vCockpit(){
-  if(!cur)return '<div class="card"><h3>Willkommen bei „Alle bedacht“</h3><div class="mu">Schritt 1: Legen Sie den ersten Anlass an, z. B. „Weihnachten 2026“. Personen fügen Sie danach direkt hier im Cockpit hinzu.</div></div>'+vAnlaesse();
+  if(cur&&S.anlaesse[cur]&&themeOf(S.anlaesse[cur])==='trip')return vCockpitTrip();
+  if(!cur)return '<div class="card"><h3>Willkommen bei „Alle bedacht“</h3><div class="mu">Schritt 1: Legen Sie den ersten Anlass an, z. B. „Weihnachten 2026“. Personen fügen Sie danach direkt hier in der Übersicht hinzu.</div></div>'+vAnlaesse();
   const A=S.anlaesse[cur],bs=bedOf(cur).map(b=>({b,e:eval_(b)}));
   const ord={rot:0,gelb:1,gruen:2};bs.sort((x,y)=>ord[x.e.a]-ord[y.e.a]||pname(x.b).localeCompare(pname(y.b)));
   const n={rot:0,gelb:0,gruen:0};bs.forEach(x=>n[x.e.a]++);
@@ -662,7 +815,7 @@ function vCockpit(){
   return `<div class="card"><div class="f">${anlassSelect()}${dt!==null?`<span class="mu">${(()=>{const T=THEMES[themeOf(A)];return dt>=0?(T.logo?T.logo+' ':'')+'noch '+dt+(dt===1?' Tag ':' Tage ')+(T.cd||''):'vorbei'})()}</span>`:''}</div>
   <div class="f" style="justify-content:space-between"><div class="banner ${ok?'ok':'no'}">Alle bedacht? ${ok?'✔ Ja':bs.length?'Noch nicht – '+n.rot+' offen':'Noch keine Personen'}</div><button class="b" data-act="stand">Stand teilen</button></div>
   ${dt!==null&&dt<-14&&!A.arch&&!A.archAsk?`<div style="margin:6px 0;padding:8px 10px;background:var(--bg);border-radius:8px">${esc(A.name)} ist vorbei – abschließen? <button class="lk" data-act="archq" data-v="${esc(A.id)}">Abschließen</button><button class="lk" data-act="archlater" data-v="${esc(A.id)}" style="margin-left:14px">Später</button></div>`:''}${A.arch?'<div class="mu" style="margin:4px 0">🗄 Archiviert – nur zum Ansehen. Unter „Anlässe“ wieder aktivieren.</div>':''}
-  <div class="mu" style="margin-top:4px">${bs.length} Personen · ${nb} nicht bestellt · ${unter} unterwegs</div>
+  ${shareLine()}<div class="mu" style="margin-top:4px">${bs.length} ${bs.length===1?'Person':'Personen'} · ${nb} nicht bestellt · ${unter} unterwegs</div>
   ${(()=>{const c=cardStats(cur);return c.n?`<div class="mu">✉ ${c.n} ${c.n===1?'Karte':'Karten'} · ${c.post} per Post = ${c.post} ${c.post===1?'Briefmarke':'Briefmarken'} · noch ${c.offen} zu schreiben</div>`:''})()}
   ${bud?`<div class="mu" style="margin-top:8px">Budget: ${eur(sum)} von ${eur(bud)}</div><div class="bar${sum>bud?' over':''}"><i style="width:${Math.min(100,sum/bud*100)}%"></i></div>`:`<div class="mu" style="margin-top:8px">Ausgaben: ${eur(sum)}</div>`}
   </div>
@@ -677,7 +830,7 @@ const PORTO=[[0.95,'0,95 € Postkarte/Standardbrief (2026)'],[1.10,'1,10 € Ko
 const fmtE=v=>Number(v).toFixed(2).replace('.',',')+' €';
 function cardStats(a){const c=bedOf(a).filter(b=>b.kanal==='karte');const post=c.filter(b=>b.post!==false);return{n:c.length,post:post.length,offen:c.filter(b=>(b.gstat||'offen')==='offen').length,unfrank:post.filter(b=>b.gstat!=='verschickt').length}}
 const portoDef=()=>{const A=S.anlaesse[cur]||{};return A.datum&&A.datum>='2027-01-01'?1.15:0.95};
-function delAnlass(v){bedOf(v).forEach(b=>{giftsOf(b.id).forEach(g=>{belOf('gesch',g.id).forEach(x=>delBeleg(x.id));drop('gesch',g.id)});drop('bed',b.id)});aufgOf(v).forEach(x=>{belOf('aufg',x.id).forEach(y=>delBeleg(y.id));drop('aufg',x.id)});['buch','ausg'].forEach(c=>{if(S[c])Object.values(S[c]).filter(x=>x.anlass===v).forEach(x=>{belOf(c,x.id).forEach(y=>delBeleg(y.id));drop(c,x.id)})});drop('anlaesse',v);if(cur===v){cur=null;LS.del('ab.cur')}}
+function delAnlass(v,keep){const dB=keep?(id=>{IDB.del(id).catch(()=>{});drop('belege',id)}):delBeleg;Object.values(S.bed).filter(b=>b.anlass===v).forEach(b=>{giftsOf(b.id).forEach(g=>{belOf('gesch',g.id).forEach(x=>dB(x.id));drop('gesch',g.id)});drop('bed',b.id)});aufgOf(v).forEach(x=>{belOf('aufg',x.id).forEach(y=>dB(y.id));drop('aufg',x.id)});['buch','ausg'].forEach(c=>{if(S[c])Object.values(S[c]).filter(x=>x.anlass===v).forEach(x=>{belOf(c,x.id).forEach(y=>dB(y.id));drop(c,x.id)})});drop('anlaesse',v);if(cur===v){cur=null;LS.del('ab.cur')}}
 function dlgArch(v){const A=S.anlaesse[v];if(!A)return;const old=cur;cur=v;const td=todos().filter(t=>t.act!=='tab').length;cur=old;
   const by={};posten().filter(x=>!x.bez&&anl(x.g)===v).forEach(x=>by[x.wer]=(by[x.wer]||0)+x.r*x.amt);const money=Object.entries(by).filter(([k,x])=>Math.abs(x)>0.004);
   openDlg(A.name+' abschließen',`<div style="margin-bottom:8px">Archivierte Anlässe verschwinden aus Übersicht und Auswahl, bleiben aber unter „Anlässe → Archiv“ lesbar und lassen sich wieder aktivieren.</div>
@@ -757,7 +910,7 @@ function vTake(k){const v=vorschlaege().find(x=>x.k===k);if(!v)return;
   render()}
 function pcard(b,e){
   const gs=giftsOf(b.id),B=esc(b.id),done=s=>s==='verpackt'||s==='verschenkt';
-  const rows=gs.map(g=>{const ng=norm(g),mit=ng.schenker.filter(x=>x.p!=='ich').map(x=>pn(x.p));const lbl=(isMine(g)?'🎁 ':'🎁 für '+mit.join(', ')+': ')+(g.titel||'Geschenk')+(isMine(g)&&mit.length?' (mit '+mit.join(', ')+')':'');
+  const rows=gs.map(g=>{const ng=norm(g),mit=ng.schenker.filter(x=>x.p!=='ich').map(x=>pn(x.p));const lbl=(shOn(anl(g))&&isPriv(g)?'🔒':'')+(isMine(g)?'🎁 ':'🎁 von '+mit.join(', ')+': ')+(g.titel||'Geschenk')+(isMine(g)&&mit.length?' (mit '+mit.join(', ')+')':'');
     return `<div class="gr" data-act="gq" data-v="${esc(g.id)}"><span>${esc(lbl)}</span><span class="st${done(g.status)?' ok':''}">${byMe(g)?SHORT[g.status]:'besorgt '+esc(pn(ng.besorger))}</span><span>${cost(g)?eur(myShare(g)||cost(g)):''}</span></div>`}).join('');
   const gr=GICON[b.kanal]?`<div class="gr" data-act="kq" data-v="${B}"><span>${GICON[b.kanal]}</span><span class="st${b.gstat==='verschickt'?' ok':''}">${GST[b.gstat||'offen']}</span><span></span></div>`:'';
   const note=!gs.length&&b.wunsch?`<div class="mu" style="padding:2px 0 2px 24px">${ws(b)==='keiner'?'Idee':'Wunsch'}: ${esc(b.wunsch)}</div>`:'';
@@ -783,8 +936,8 @@ function qgSave(id){const b=S.bed[id],t=(($('#qgt')||{}).value||'').trim();if(!b
 function dlgGQ(gid){const g=S.gesch[gid];if(!g)return;const G=esc(gid),b=S.bed[g.bed]||{};
   openDlg(g.titel||'Geschenk',`<div class="mu" style="margin-bottom:8px">für ${esc(pname(b))}${cost(g)?' · '+eur(cost(g)):''}</div>
   ${byMe(g)?`<div class="qg">${Object.entries(SHORT).map(([k,v])=>`<button class="${g.status===k?'b on':'o'}" data-act="gset" data-v="${G}" data-x="${k}">${v}</button>`).join('')}</div>`:`<div class="mu">Wird besorgt von ${esc(pn(norm(g).besorger))}.</div>`}
-  ${byMe(g)?`<div style="margin-top:10px">${ladenRow('gesch',gid,g.laden)}${belegBlock('gesch',gid)}</div>`:''}
-  <div class="f" style="justify-content:space-between;margin-top:14px"><button class="o" data-act="gsearch" data-v="${G}">📧 Mail</button><button class="o" data-act="bed" data-v="${esc(g.bed)}">Details …</button><button class="b" data-act="close">Fertig</button></div>`);}
+  ${byMe(g)?`<div style="margin-top:10px">${ladenRow('gesch',gid,g.laden)}${belegBlock('gesch',gid)}</div>`:''}${privBox(g)}
+  <div class="f" style="justify-content:space-between;margin-top:14px"><button class="o" data-act="${CFG.gmail?'gsearch':'mailq'}" data-v="${G}">📧 Mail</button><button class="o" data-act="bed" data-v="${esc(g.bed)}">Details …</button><button class="b" data-act="close">Fertig</button></div>`);}
 function dlgKQ(id){const b=S.bed[id];if(!b)return;const B=esc(id);
   openDlg((GICON[b.kanal]||'Gruß')+' für '+pname(b),`<div class="qg">${Object.entries(GST).map(([k,v])=>`<button class="${(b.gstat||'offen')===k?'b on':'o'}" data-act="kset" data-v="${B}" data-x="${k}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}<button class="o" data-act="qk" data-v="${B}">Art ändern</button></div>
   ${b.kanal==='karte'?`<div class="qg" style="margin-top:8px"><button class="${b.post!==false?'b on':'o'}" data-act="kpost" data-v="${B}" data-x="1">📮 per Post</button><button class="${b.post===false?'b on':'o'}" data-act="kpost" data-v="${B}" data-x="0">🤝 persönlich</button></div>`:''}
@@ -807,7 +960,8 @@ function todos(){
   const A=S.anlaesse[cur];if(!A)return [];const T=[],bb=frist(A,'bestellbis',7),kb=frist(A,'kartenbis',5);
   const add=(prio,txt,act,v,fr,link,lt,btns)=>T.push({prio,txt,act,v,fr:fr||'',link:link||'',lt:lt||'',btns:btns||[]});
   const B=(l,c,i,f,x)=>({l,c,i,f,x});
-  bedOf(cur).forEach(b=>{const n=pname(b),p=S.personen[b.person]||{},gs=giftsOf(b.id),mine=gs.filter(isMine),w=ws(b);
+  const TRIP=themeOf(A)==='trip';
+  (TRIP?[]:bedOf(cur)).forEach(b=>{const n=pname(b),p=S.personen[b.person]||{},gs=giftsOf(b.id),mine=gs.filter(isMine),w=ws(b);
     if(b.gmod==='offen'||b.kanal==='offen')add(1,n+': '+(b.gmod==='offen'&&b.kanal==='offen'?'Geschenk und Gruß':b.gmod==='offen'?'Geschenk':'Gruß')+' festlegen','bed',b.id);
     if(b.gmod==='ja'&&!mine.length){
       const q=wa(p.tel,'Hallo '+n+', was wünschst du dir zu '+A.name+'?');
@@ -849,13 +1003,13 @@ function todoCard(){
 function vPersonen(){return vPersonen0()+ladenCard()}
 function vPersonen0(){
   const l=Object.values(S.personen).sort((x,y)=>x.name.localeCompare(y.name));
-  return `<div class="card"><h3>Neue Person</h3><div class="f"><input id="pn" placeholder="Name"><select id="pk">${Object.entries(KANAL).map(([k,v])=>`<option value="${k}">${k==='offen'?'Standard-Gruß':v}</option>`).join('')}</select><select id="pg"><option value="offen">Standard-Geschenk</option><option value="ja">Geschenk: Ja</option><option value="keins">Kein Geschenk</option></select><button class="b" data-act="addp">Anlegen</button></div></div>
-  <div class="card"><h3>Personen (${l.length})</h3>${l.map(p=>`<div class="row" data-act="editp" data-v="${esc(p.id)}"><div class="grow"><div>${esc(p.name)}</div><div class="mu">${esc([p.tel,p.adr,p.kanal&&p.kanal!=='offen'?'Gruß: '+KANAL[p.kanal]:'',p.gstd==='ja'?'Geschenk: Ja':p.gstd==='keins'?'Kein Geschenk':''].filter(Boolean).join(' · '))}</div></div></div>`).join('')||'<div class="mu">Noch keine Personen.</div>'}</div>`;
+  return `<div class="card"><h3>Neue Person</h3><form id="npf" class="f"><input id="pn" placeholder="Name" enterkeyhint="done" style="flex:1"><button class="b" type="submit">Anlegen</button></form><div class="mu">Alle Personen stehen für jeden Anlass zur Auswahl. Telefon, Adresse und Notizen per Antippen.</div></div>
+  <div class="card"><h3>Alle Personen (${l.length})</h3>${l.map(p=>`<div class="row" data-act="editp" data-v="${esc(p.id)}"><div class="grow"><div>${esc(p.name)}</div><div class="mu">${esc([p.tel,p.adr,p.kanal&&p.kanal!=='offen'?'meist '+KANAL[p.kanal]:'',p.gstd==='ja'?'meist Geschenk':p.gstd==='keins'?'meist kein Geschenk':''].filter(Boolean).join(' · '))}</div></div></div>`).join('')||'<div class="mu">Noch keine Personen.</div>'}</div>`;
 }
 function vAnlaesse(){
   const all=Object.values(S.anlaesse).sort((x,y)=>(x.datum||'').localeCompare(y.datum||'')),l=all.filter(a=>!a.arch),ar=all.filter(a=>a.arch);
   return `<div class="card"><h3>Neuer Anlass</h3><div class="f"><label>Name<input id="an" placeholder="z. B. Weihnachten 2026"></label><label>Datum des Anlasses<input id="ad" type="date"></label><label>Gesamtbudget €<input id="ab" type="number" min="0" style="width:120px"></label><button class="b" data-act="adda">Anlegen</button></div></div>
-  <div class="card"><h3>Anlässe</h3>${l.map(a=>`<div class="row" data-act="edita" data-v="${esc(a.id)}"><div class="grow"><div>${esc(a.name)}${a.id===cur?' <span class="mu">(aktiv)</span>':''}</div><div class="mu">${esc([a.datum?new Date(a.datum+'T00:00:00').toLocaleDateString('de-DE'):'',a.budget?'Budget '+eur(a.budget):'',bedOf(a.id).length+' Personen'].filter(Boolean).join(' · '))}</div></div></div>`).join('')||'<div class="mu">Noch keine Anlässe.</div>'}</div>${ar.length?`<details class="card"><summary><h3>🗄 Archiv (${ar.length})</h3> <span class="mu">anzeigen</span></summary>${ar.map(a=>`<div class="row" data-act="edita" data-v="${esc(a.id)}"><div class="grow"><div>${esc(a.name)}</div><div class="mu">${a.datum?fd(a.datum):''} · archiviert</div></div></div>`).join('')}</details>`:''}`;
+  <div class="card"><h3>Anlässe</h3>${l.map(a=>`<div class="row" data-act="edita" data-v="${esc(a.id)}"><div class="grow"><div>${esc(a.name)}${a.id===cur?' <span class="mu">(aktiv)</span>':''}</div><div class="mu">${esc([a.datum?new Date(a.datum+'T00:00:00').toLocaleDateString('de-DE'):'',a.budget?'Budget '+eur(a.budget):'',(n=>n+(themeOf(a)==='trip'?' Mitreisende':n===1?' Person':' Personen'))(bedOf(a.id).length+(themeOf(a)==='trip'?1:0))].filter(Boolean).join(' · '))}</div></div></div>`).join('')||'<div class="mu">Noch keine Anlässe.</div>'}</div>${ar.length?`<details class="card"><summary><h3>🗄 Archiv (${ar.length})</h3> <span class="mu">anzeigen</span></summary>${ar.map(a=>`<div class="row" data-act="edita" data-v="${esc(a.id)}"><div class="grow"><div>${esc(a.name)}</div><div class="mu">${a.datum?fd(a.datum):''} · archiviert</div></div></div>`).join('')}</details>`:''}`;
 }
 
 
@@ -887,25 +1041,28 @@ function dlgP(id){
   openDlg(p.name,`<div class="f"><label>Name<input value="${esc(p.name)}" data-c="personen" data-i="${esc(id)}" data-f="name"></label>
   <label>Telefon / WhatsApp<input value="${esc(p.tel||'')}" data-c="personen" data-i="${esc(id)}" data-f="tel"></label></div>
   <div class="f"><label style="flex:1">Adresse (für Karten)<input value="${esc(p.adr||'')}" data-c="personen" data-i="${esc(id)}" data-f="adr"></label></div>
-  <div class="f"><label>Standard-Gruß<select data-c="personen" data-i="${esc(id)}" data-f="kanal">${opts(KANAL,p.kanal)}</select></label>
-  <label>Standard-Geschenk<select data-c="personen" data-i="${esc(id)}" data-f="gstd">${opts(GMOD,p.gstd)}</select></label>
-  <label style="flex:1">Notizen (Größen, Vorlieben)<input value="${esc(p.notiz||'')}" data-c="personen" data-i="${esc(id)}" data-f="notiz"></label></div>
+  <div class="f"><label style="flex:1">E-Mail (Google-Konto, zum Einladen)<input type="email" value="${esc(p.mail||'')}" data-c="personen" data-i="${esc(id)}" data-f="mail"></label></div>
+  <div class="f"><label style="flex:1">Notizen (Größen, Vorlieben)<input value="${esc(p.notiz||'')}" data-c="personen" data-i="${esc(id)}" data-f="notiz"></label></div>
+  <div class="mu" style="margin-top:8px">Vorschlag für neue Anlässe (nicht bei Reisen):</div>
+  <div class="f"><label>Bekommt meist als Gruß<select data-c="personen" data-i="${esc(id)}" data-f="kanal">${opts(Object.assign({},KANAL,{offen:'– keine Vorgabe –'}),p.kanal)}</select></label>
+  <label>Bekommt meist ein Geschenk<select data-c="personen" data-i="${esc(id)}" data-f="gstd">${opts({offen:'– keine Vorgabe –',ja:'Ja',keins:'Nein'},p.gstd)}</select></label></div>
   <div class="f" style="justify-content:space-between;margin-top:14px"><button class="d" data-act="delp" data-v="${esc(id)}">${armDel===id?'Wirklich löschen (auch aus allen Anlässen)?':'Person löschen'}</button><button class="b" data-act="close">Fertig</button></div>`);
 }
 function dlgA(id){
   const a=S.anlaesse[id];if(!a)return;
   const andere=Object.values(S.anlaesse).filter(x=>x.id!==id);
   openDlg(a.name,`<div class="f"><label>Name<input value="${esc(a.name)}" data-c="anlaesse" data-i="${esc(id)}" data-f="name"></label>
-  <label>Datum<input type="date" value="${esc(a.datum||'')}" data-c="anlaesse" data-i="${esc(id)}" data-f="datum"></label>
+  <label>${themeOf(a)==='trip'?'Abreise':'Datum'}<input type="date" value="${esc(a.datum||'')}" data-c="anlaesse" data-i="${esc(id)}" data-f="datum"></label>
   <label>Gesamtbudget €<input type="number" min="0" value="${esc(a.budget||'')}" data-c="anlaesse" data-i="${esc(id)}" data-f="budget" style="width:120px"></label></div>
   <div class="f"><label>Design<select data-c="anlaesse" data-i="${esc(id)}" data-f="design">${opts(DES,a.design||'auto')}</select></label><span class="mu">jetzt: ${THEMES[themeOf(a)].n}</span></div>
-  ${themeOf(a)==='trip'?`<div class="f"><label>Ziel<input value="${esc(a.ziel||'')}" placeholder="z. B. Wien" data-c="anlaesse" data-i="${esc(id)}" data-f="ziel"></label><label>Rückreise<input type="date" value="${esc(a.bis||'')}" data-c="anlaesse" data-i="${esc(id)}" data-f="bis"></label></div><div class="mu">„Datum“ ist der Tag der Abreise.</div>`:''}
-  <div class="f"${themeOf(a)==='trip'?' hidden':''}><label>Bestellen bis<input type="date" value="${esc(frist(a,'bestellbis',7))}" data-c="anlaesse" data-i="${esc(id)}" data-f="bestellbis"></label>
+  ${themeOf(a)==='trip'?`<div class="f"><label>Ziel<input value="${esc(a.ziel||'')}" placeholder="z. B. Wien" data-c="anlaesse" data-i="${esc(id)}" data-f="ziel"></label><label>Rückreise<input type="date" value="${esc(a.bis||'')}" data-c="anlaesse" data-i="${esc(id)}" data-f="bis"></label></div>`:''}
+  <div class="f"${themeOf(a)==='trip'?' style="display:none"':''}><label>Bestellen bis<input type="date" value="${esc(frist(a,'bestellbis',7))}" data-c="anlaesse" data-i="${esc(id)}" data-f="bestellbis"></label>
   <label>Karten verschicken bis<input type="date" value="${esc(frist(a,'kartenbis',5))}" data-c="anlaesse" data-i="${esc(id)}" data-f="kartenbis"></label></div>
-  <div class="mu">Fristen werden automatisch vorgeschlagen (7 bzw. 5 Tage vor dem Anlass) und erscheinen unter „Was ist noch zu tun?“.</div>
+  ${themeOf(a)==='trip'?'':'<div class="mu">Fristen werden automatisch vorgeschlagen (7 bzw. 5 Tage vor dem Anlass) und erscheinen unter „Als Nächstes“.</div>'}
+  <div style="margin:10px 0 4px;padding:8px 10px;background:var(--bg);border-radius:8px">${a.share?`👥 Gemeinsam mit ${esc(a.share.members.filter(m=>m!==ME()).map(mName).join(', ')||'– noch niemand –')} <button class="lk" data-act="share" data-v="${esc(id)}">verwalten</button>`:`<button class="lk" data-act="share" data-v="${esc(id)}">👥 Gemeinsam planen …</button> <span class="mu">mit Familie oder Freunden</span>`}</div>
   <div class="f">${a.arch?`<button class="b" data-act="unarch" data-v="${esc(id)}">Wieder aktivieren</button><button class="o" data-act="aktiv" data-v="${esc(id)}">Ansehen</button><button class="o" data-act="sumshare" data-v="${esc(id)}">Zusammenfassung teilen</button>`:`<button class="o" data-act="aktiv" data-v="${esc(id)}">In der Übersicht anzeigen</button><button class="o" data-act="archq" data-v="${esc(id)}">Abschließen &amp; archivieren</button>`}</div>
   ${andere.length?`<h3>Personen übernehmen</h3><div class="f"><select id="src">${andere.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select><button class="o" data-act="copy" data-v="${esc(id)}">Personen, Gruß-Weg und Budget übernehmen</button></div>`:''}
-  <div class="f" style="justify-content:space-between;margin-top:14px"><button class="d" data-act="dela" data-v="${esc(id)}">${armDel===id?'Wirklich ALLES löschen?':'Endgültig löschen'}</button><button class="b" data-act="close">Fertig</button></div>`);
+  <div class="f" style="justify-content:space-between;margin-top:14px"><button class="d" data-act="${a.share&&a.share.owner!==ME()?'leave':'dela'}" data-v="${esc(id)}">${a.share&&a.share.owner!==ME()?(armDel==='leave'+id?'Wirklich nicht mehr mitplanen?':'Nicht mehr mitplanen'):armDel===id?(a.share?'Wirklich für ALLE löschen?':'Wirklich ALLES löschen?'):'Endgültig löschen'}</button><button class="b" data-act="close">Fertig</button></div>`);
 }
 function newBed(anlass,pid,src){
   const p=S.personen[pid];if(!p||bedOf(anlass).some(b=>b.person===pid))return;
@@ -999,7 +1156,7 @@ document.addEventListener('click',ev=>{
   const t=ev.target.closest('[data-act],[data-tab]');if(!t)return;
   if(t.dataset.tab){tab=t.dataset.tab;render();return}
   const a=t.dataset.act,v=t.dataset.v,d=$('#dlg');
-  const keepArm=['delg','delbed','delp','dela','delaufg','ldel','bdel','buchdel','ausgdel'].includes(a);if(!keepArm)armDel=null;
+  const keepArm=['delg','delbed','delp','dela','delaufg','ldel','bdel','buchdel','ausgdel','mitdel','shrm','leave'].includes(a);if(!keepArm)armDel=null;
   const arm=id=>{if(armDel!==id){armDel=id;return false}armDel=null;return true};
   switch(a){
     case 'tab':tab=v;render();break;
@@ -1007,8 +1164,10 @@ document.addEventListener('click',ev=>{
     case 'bed':openSec=null;openGift=null;dlgBed(v);break;
     case 'editp':dlgP(v);break;
     case 'edita':dlgA(v);break;
-    case 'addp':{const n=$('#pn').value.trim();if(!n)return;put('personen',{id:uid(),name:n,kanal:$('#pk').value,gstd:$('#pg').value});render();break}
-    case 'adda':{const n=$('#an').value.trim();if(!n)return;const o={id:uid(),name:n,datum:$('#ad').value,budget:$('#ab').value};put('anlaesse',o);cur=o.id;try{localStorage.setItem('ab.cur',cur)}catch(e){}render();break}
+    case 'addp':addPerson();break;
+    case 'adda':{const n=$('#an').value.trim();if(!n)return;const o={id:uid(),name:n,datum:$('#ad').value,budget:$('#ab').value};put('anlaesse',o);cur=o.id;try{localStorage.setItem('ab.cur',cur)}catch(e){}
+      if(themeOf(o)==='bday'){const w=n.toLowerCase().split(/[^a-zäöüß]+/);const p=Object.values(S.personen).find(x=>w.includes(x.name.toLowerCase())||n.toLowerCase().includes(x.name.toLowerCase()));if(p)newBed(o.id,p.id)}
+      render();break}
     case 'addbed':newBed(cur,$('#addp').value);render();break;
     case 'qadd':{const n=$('#qp').value.trim();if(!n)return;const o={id:uid(),name:n,kanal:'offen',gstd:'offen'};put('personen',o);newBed(cur,o.id);render();break}
     case 'kpost':{const b=S.bed[v];if(!b)return;put('bed',Object.assign({},b,{post:t.dataset.x==='1'}));dlgKQ(v);break}
@@ -1047,7 +1206,17 @@ document.addEventListener('click',ev=>{
       if(navigator.clipboard&&navigator.clipboard.readText)navigator.clipboard.readText().then(x=>{const e=$('#bptx');if(e&&!e.value&&x&&x.length>40)e.value=x}).catch(()=>{});break}
     case 'bptake':{const x=S.buch[v];if(!x)break;const r=parseBooking($('#bptx').value),o=Object.assign({},x),got=[];Object.entries(r).forEach(([k,val])=>{if(val&&(!o[k]||(k==='typ'&&!o.titel)||(k==='status')))o[k]=val,got.push(k)});
       if(o.nr&&(!o.status||o.status==='offen'))o.status='reserviert';put('buch',o);dlgBuch(v);toast(got.length?'Übernommen: '+got.length+' Angaben – bitte prüfen.':'Nichts erkannt – bitte von Hand eintragen.');break}
-    case 'tshare':case 'kshare':{const tx=a==='kshare'?kasseText(cur):standText(true,true,true);openDlg('Stand teilen',`<textarea id="sttx" rows="12" readonly style="width:100%;font:inherit;padding:7px;border:1px solid var(--ln);border-radius:6px">${esc(tx)}</textarea><div class="f" style="justify-content:flex-end;margin-top:10px"><a class="b" href="${esc(wa('',tx).replace('https://wa.me/','https://wa.me/'))}" target="_blank" rel="noopener" style="text-decoration:none">In WhatsApp teilen</a></div>`);break}
+    case 'tshare':case 'kshare':{const tx=a==='kshare'?kasseText(cur):tripText(true);openDlg('Stand teilen',`<textarea id="sttx" rows="12" readonly style="width:100%;font:inherit;padding:7px;border:1px solid var(--ln);border-radius:6px">${esc(tx)}</textarea><div class="f" style="justify-content:flex-end;margin-top:10px"><a class="b" href="${esc(wa('',tx).replace('https://wa.me/','https://wa.me/'))}" target="_blank" rel="noopener" style="text-decoration:none">In WhatsApp teilen</a></div>`);break}
+    case 'mit':dlgMit(v);break;
+    case 'mitdel':if(arm(v)){giftsOf(v).forEach(g=>drop('gesch',g.id));drop('bed',v);d.close();render()}else dlgMit(v);break;
+    case 'mitadd':tab='cockpit';render();setTimeout(()=>{const e=$('#qp');if(e){e.scrollIntoView({block:'center'});e.focus()}},40);break;
+    case 'share':dlgShare(v);break;
+    case 'shinv':shareInvite(v);break;
+    case 'shsend':{const tx=inviteText(v);openDlg('Einladung schicken',`<textarea id="sttx" rows="7" readonly style="width:100%;font:inherit;padding:7px;border:1px solid var(--bd);border-radius:4px">${esc(tx)}</textarea><div class="f" style="justify-content:flex-end;margin-top:10px"><a class="b" href="${esc('https://wa.me/?text='+encodeURIComponent(tx))}" target="_blank" rel="noopener" style="text-decoration:none">In WhatsApp teilen</a><button class="o" data-act="share" data-v="${esc(v)}">Zurück</button></div>`);break}
+    case 'shrm':{const[a1,m]=(t.dataset.x||'').split('|');if(arm(t.dataset.x))shareRemove(a1,m);else dlgShare(a1);break}
+    case 'leave':if(arm('leave'+v))leaveShare(v);else dlgA(v);break;
+    case 'joinok':joinStart();break;
+    case 'joinno':LS.del('ab.join');d.close();break;
     case 'pf':pfilt=t.dataset.x;try{localStorage.setItem('ab.pf',pfilt)}catch(e){}render();break;
     case 'quick':dlgQuick(v);break;
     case 'qg':qgBack=null;dlgQG(v);break;
@@ -1088,7 +1257,7 @@ document.addEventListener('click',ev=>{
     case 'delg':{const g=S.gesch[v];if(arm(v))drop('gesch',v);dlgBed(g.bed);break}
     case 'delbed':if(arm(v)){giftsOf(v).forEach(g=>drop('gesch',g.id));drop('bed',v);d.close();render()}else dlgBed(v);break;
     case 'delp':if(arm(v)){Object.values(S.bed).filter(b=>b.person===v).forEach(b=>{giftsOf(b.id).forEach(g=>drop('gesch',g.id));drop('bed',b.id)});drop('personen',v);d.close();render()}else dlgP(v);break;
-    case 'dela':if(arm(v)){delAnlass(v);d.close();render()}else dlgA(v);break;
+    case 'dela':if(arm(v)){d.close();ownerDelete(v).finally(()=>{delAnlass(v);render()})}else dlgA(v);break;
     case 'archq':dlgArch(v);break;
     case 'arch':{const A=S.anlaesse[v];put('anlaesse',Object.assign({},A,{arch:true}));if(cur===v){cur=null;LS.del('ab.cur')}d.close();render();break}
     case 'unarch':{const A=S.anlaesse[v];put('anlaesse',Object.assign({},A,{arch:false,archAsk:true}));cur=v;LS.set('ab.cur',v);tab='cockpit';d.close();render();break}
@@ -1104,6 +1273,7 @@ document.addEventListener('click',ev=>{
     case 'stand':dlgStand();break;
     case 'cpst':{const x=$('#sttx');(navigator.clipboard?navigator.clipboard.writeText(x.value):Promise.reject()).then(()=>t.textContent='Kopiert ✓').catch(()=>{x.select();t.textContent='Markiert – bitte kopieren'});break}
     case 'ausgl':posten().filter(x=>x.wer===v&&!x.bez).forEach(x=>{const o=norm(S[x.c][x.g.id]);put(x.c,Object.assign({},o,{schenker:o.schenker.map((s,j)=>j===x.i?Object.assign({},s,{bez:true}):s)}))});render();break;
+    case 'mailq':{const g=S.gesch[v];if(g){openGift=v;mailOpen=v;dlgBed(g.bed)}break}
     case 'mail':{const gid=v||mailOpen;mailOpen=v||null;if(gid&&S.gesch[gid])dlgBed(S.gesch[gid].bed);break}
     case 'mailgo':{const f=$('#mailf')&&$('#mailf').files[0];const go=txt=>{const M=mailText(txt);setPrev('paste',M.subj,M.from,M.body,'',Date.now());mailOpen=null;dlgGmail(v)};if(f){readF(f).then(go)}else{const x=$('#mailtx').value;if(x.trim())go(x)}break}
     case 'sett':dlgSett();break;
@@ -1118,6 +1288,7 @@ document.addEventListener('click',ev=>{
 document.addEventListener('input',ev=>{const t=ev.target;if(t.id&&/^m[nv]\d+$/.test(t.id)){mSync();const e=$('#msum');if(e)e.textContent=fmtE(mRows.reduce((a,r)=>a+r.n*r.w,0))}});
 document.addEventListener('change',ev=>{
   const t=ev.target;
+  if(t.dataset.gpriv){const g=S.gesch[t.dataset.gpriv];if(g){put('gesch',Object.assign({},g,{priv:t.checked}));toast(t.checked?'Nur für mich – die Mitplaner sehen es nicht.':'Für alle Mitplaner sichtbar.')}return}
   if(t.dataset.kq){const A=S.anlaesse[cur];if(A){const e=Object.assign({},A.erl||{});if(t.checked)e[t.dataset.kq]=iso(new Date());else delete e[t.dataset.kq];put('anlaesse',Object.assign({},A,{erl:e}))}render();return}
   if(t.dataset.q){const[c,i,f,v]=t.dataset.q.split('|');
     if(c==='ausgl'){posten().filter(x=>x.wer===i&&!x.bez).forEach(x=>{const o=norm(S[x.c][x.g.id]);put(x.c,Object.assign({},o,{schenker:o.schenker.map((s2,j)=>j===x.i?Object.assign({},s2,{bez:true}):s2)}))});render();return}
