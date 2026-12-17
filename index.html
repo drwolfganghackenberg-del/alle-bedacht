@@ -121,10 +121,13 @@ let DEL={},mode='lokal',tok=null,tokExp=0,fileId=null,lastSync=0,syncTimer=null,
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 mode=LS.get('ab.mode')||'lokal';fileId=LS.get('ab.file');
 try{const t=JSON.parse(LS.get('ab.tok')||'null');if(t&&t.exp>Date.now()){tok=t.tok;tokExp=t.exp}}catch(e){}
-function persist(){LS.set('ab.data',JSON.stringify(S));LS.set('ab.del',JSON.stringify(DEL))}
+let UNDO=[];
+function persist(){LS.set('ab.data',JSON.stringify(S));LS.set('ab.del',JSON.stringify(DEL));snapLater()}
+let snapT=null;function snapLater(){clearTimeout(snapT);snapT=setTimeout(()=>{try{const last=Number(LS.get('ab.snapAt')||0);if(Date.now()-last<20*60000)return;LS.set('ab.snapAt',String(Date.now()));
+  IDB.put('__snap_'+Date.now(),JSON.stringify({S,DEL})).then(()=>IDB.keys()).then(k=>{const l=k.filter(x=>String(x).startsWith('__snap_')).sort();l.slice(0,Math.max(0,l.length-30)).forEach(x=>IDB.del(x).catch(()=>{}))}).catch(()=>{})}catch(e){}},3000)}
 function loadLocal(){try{const d=JSON.parse(LS.get('ab.data')||'{}');COLS.forEach(c=>S[c]=d[c]||{});DEL=JSON.parse(LS.get('ab.del')||'{}')}catch(e){}}
 function put(c,o){o=Object.assign({},o,{_t:Date.now()});S[c][o.id]=o;persist();touch()}
-function drop(c,i){delete S[c][i];(DEL[c]=DEL[c]||{})[i]=Date.now();persist();touch()}
+function drop(c,i){if(S[c][i])UNDO.push({c,o:S[c][i],at:Date.now()});delete S[c][i];(DEL[c]=DEL[c]||{})[i]=Date.now();persist();touch()}
 function touch(){if(mode==='drive'){clearTimeout(syncTimer);syncTimer=setTimeout(sync,2000)}}
 const tokOk=()=>tok&&Date.now()<tokExp;
 function setSync(s){const e=$('#sync');if(e)e.textContent={lokal:'📱 Nur dieses Gerät',ok:'☁ Synchron',busy:'☁ Synchronisiere …',login:'☁ Anmelden',err:'☁ ⚠ Nicht erreichbar'}[s]||s}
@@ -277,7 +280,7 @@ function shareIn(){
   openDlg('Mail zuordnen',`<div class="mu" style="margin-bottom:8px">Zu welchem Geschenk gehört diese Mail?</div>${gs.map(g=>`<div class="row" data-act="pickmail" data-v="${esc(g.id)}"><div class="grow"><div>${esc(gInfo(g))}</div><div class="mu">${esc(((S.anlaesse[anl(g)]||{}).name||'')+' · '+STAT[g.status])}</div></div></div>`).join('')||'<div class="mu">Noch kein Geschenk angelegt, das Sie besorgen. Bitte zuerst eins anlegen.</div>'}
   <div class="f" style="justify-content:flex-end;margin-top:10px"><button class="o" data-act="close">Abbrechen</button></div>`);
 }
-const VER='4.1';
+const VER='4.1.1';
 document.addEventListener('submit',ev=>{if(ev.target.id!=='qaf')return;ev.preventDefault();const n=($('#qat')||{}).value.trim();if(!n)return;
   put('aufg',{id:uid(),anlass:cur,titel:n,wer:'ich',frist:'',status:'offen',notiz:'',plan:'',ist:'',teil:'prozent',besorger:'ich',schenker:[{p:'ich',w:'100',bez:false}]});render();setTimeout(()=>{const q=$('#qat');q&&q.focus()},30)});
 function addPerson(){const n=($('#pn')||{}).value.trim();if(!n)return;if(Object.values(S.personen).some(x=>x.name.toLowerCase()===n.toLowerCase())){toast(n+' gibt es schon.');return}put('personen',{id:uid(),name:n,kanal:'offen',gstd:'offen'});render();setTimeout(()=>{const e=$('#pn');e&&e.focus()},30)}
@@ -305,6 +308,7 @@ function dlgSett(msg){
   <div class="f">${tokOk()?'<button class="o" data-act="syncnow">Jetzt synchronisieren</button><button class="d" data-act="glogout">Abmelden</button>':'<button class="b" data-act="glogin">Mit Google anmelden</button>'}</div>`:''}
   ${msg||authMsg?`<div style="color:var(--rot)">${esc(msg||authMsg)}</div>`:''}
   <div class="mu" style="margin-top:12px">Bei Google Drive liegen die Daten in einer versteckten App-Datei in Ihrem eigenen Drive. Nur Sie und diese App haben Zugriff. Gemeinsam geplante Anlässe liegen zusätzlich als Datei „Alle bedacht – …“ in Ihrem Drive bzw. dem des Erstellers. Bei „Nur dieses Gerät“ verlassen die Daten das Gerät nie.<br><br><b style="font-weight:500">Falls Google „Zugriff blockiert“ meldet:</b> Diese Weiterleitungsadresse muss beim App-Betreiber bei Google hinterlegt sein: <span style="user-select:all;-webkit-user-select:all;word-break:break-all">${esc(REDIR())}</span>${CFG.gmail?'<br><br>Gmail-Zugriff: '+(hasGmail()?'erlaubt – Mails werden nur auf diesem Gerät gelesen':'nicht erteilt'):''}</div>
+  <h3 style="margin-top:12px">Sicherung</h3><div class="f"><button class="o sm" data-act="restore">Gelöschtes wiederherstellen …</button></div>
   <h3 style="margin-top:12px">Belege</h3><div class="f"><label style="flex-direction:row;gap:6px;font-size:15px;color:var(--tx)"><input type="checkbox" id="vis"${LS.get('ab.vis')==='1'&&hasFile()?' checked':''}>Belege sichtbar in Google Drive ablegen (Ordner „Alle bedacht / Belege“, frei verschiebbar)</label></div>
   ${FSA?'<div class="f"><button class="o sm" data-act="dirpick">Belege-Ordner auf diesem PC wählen</button><span class="mu">neue Belege werden dort zusätzlich gespeichert</span></div>':''}
   <h3 style="margin-top:12px">Darstellung</h3><div class="f"><label style="flex-direction:row;gap:6px;font-size:15px;color:var(--tx)"><input type="checkbox" id="thm"${LS.get('ab.theme')==='off'?'':' checked'}>Anlass-Designs (Weihnachten, Ostern, Geburtstag)</label></div>
@@ -314,7 +318,7 @@ function dlgSett(msg){
 function toast(m){let e=document.getElementById('toast');if(!e){e=document.createElement('div');e.id='toast';e.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#323232;color:#fff;padding:10px 16px;border-radius:8px;z-index:99;font-size:14px;max-width:90vw;text-align:center';document.body.appendChild(e)}e.textContent=m;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',3500)}
 const IDB={p:null,open(){return this.p||(this.p=new Promise((res,rej)=>{if(!window.indexedDB){rej(new Error('noidb'));return}const r=indexedDB.open('alle-bedacht',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
   async tx(m,fn){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction('files',m),q=fn(t.objectStore('files'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})},
-  put(k,v){return this.tx('readwrite',x=>x.put(v,k))},get(k){return this.tx('readonly',x=>x.get(k))},del(k){return this.tx('readwrite',x=>x.delete(k))}};
+  put(k,v){return this.tx('readwrite',x=>x.put(v,k))},keys(){return this.tx('readonly',x=>x.getAllKeys())},get(k){return this.tx('readonly',x=>x.get(k))},del(k){return this.tx('readwrite',x=>x.delete(k))}};
 const belOf=(c,i)=>Object.values(S.belege).filter(b=>b.c===c&&b.i===i);
 const belItem=b=>(S[b.c]||{})[b.i];
 const belAnl=b=>{const o=belItem(b);return !o?null:b.c==='gesch'?anl(o):o.anlass};
@@ -332,7 +336,7 @@ async function addBeleg(c,i,file){const isPdf=file.type==='application/pdf'||/\.
   try{await IDB.put(b.id,blob)}catch(e){toast('Beleg konnte auf diesem Gerät nicht gespeichert werden.');return null}
   put('belege',b);upBeleg(b.id).catch(()=>{});saveToDir(b,blob,false).catch(()=>{});return b}
 async function getBlob(b){let x=null;try{x=await IDB.get(b.id)}catch(e){}if(x)return x;if(b.drive&&tokOk()){x=await (await gf('/drive/v3/files/'+b.drive+'?alt=media')).blob();try{await IDB.put(b.id,x)}catch(e){}}return x}
-function delBeleg(id){const b=S.belege[id];if(!b)return;IDB.del(id).catch(()=>{});if(b.drive&&tokOk())gf('/drive/v3/files/'+b.drive,{method:'DELETE'}).catch(()=>{});drop('belege',id)}
+const PENDEL={};function delBeleg(id){const b=S.belege[id];if(!b)return;PENDEL[id]=setTimeout(()=>{delete PENDEL[id];IDB.del(id).catch(()=>{});if(b.drive&&tokOk()&&(b.by||'ich')==='ich')gf('/drive/v3/files/'+b.drive,{method:'DELETE'}).catch(()=>{})},15000);drop('belege',id)}
 async function dFolder(name,parent){const k='ab.df.'+(parent||'top')+'.'+name;let id=LS.get(k);if(id)return id;
   const q="name='"+name.replace(/\\/g,'').replace(/'/g,"\\'")+"' and mimeType='application/vnd.google-apps.folder' and trashed=false"+(parent?" and '"+parent+"' in parents":'');
   const j=await (await gf('/drive/v3/files?fields=files(id)&q='+encodeURIComponent(q))).json();id=j.files&&j.files[0]&&j.files[0].id;
@@ -498,6 +502,50 @@ function kasseCard(){const K=kasse(cur);
   return `<div class="card"><h3>💰 Reisekasse</h3><div class="mu">Gesamt ${eur(K.tot)}${K.offen?' · dazu '+eur(K.offen)+' gebucht, aber noch nicht bezahlt':''}</div>
   ${Object.entries(K.bal).map(([p,v])=>`<div class="f" style="justify-content:space-between;margin:2px 0"><span>${esc(pn(p))}</span><span class="${v<-0.004?'':'mu'}">${Math.abs(v)<0.005?'ausgeglichen':(p==='ich'?(v>0?'bekomme ':'zahle '):(v>0?'bekommt ':'zahlt '))+eur(Math.abs(v))}</span></div>`).join('')}
   ${K.tr.length?`<h3 style="margin-top:10px">Endabrechnung</h3>${K.tr.map(t=>`<div class="f" style="justify-content:space-between;margin:4px 0"><span>${esc(pn(t.von))} → ${esc(pn(t.an))}: <b style="font-weight:500">${eur(t.amt)}</b></span><label class="cq"><input type="checkbox" data-kq="${esc(t.key)}"${t.ok?' checked':''}>Bezahlt?</label></div>`).join('')}<div class="f"><button class="o sm" data-act="kshare">In WhatsApp teilen</button></div>`:K.tot?'<div class="mu" style="margin-top:6px">✓ Alles ausgeglichen.</div>':'<div class="mu" style="margin-top:6px">Noch keine bezahlten Buchungen oder Ausgaben.</div>'}</div>`}
+
+/* ---------- Rückgängig & Wiederherstellen ---------- */
+function undoMark(){return UNDO.length}
+function offerUndo(mark,what){const items=UNDO.slice(mark);if(!items.length)return;let e=document.getElementById('undo');
+  if(!e){e=document.createElement('div');e.id='undo';e.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#323232;color:#fff;padding:8px 8px 8px 16px;border-radius:8px;z-index:100;font-size:14px;display:flex;gap:12px;align-items:center;max-width:92vw';document.body.appendChild(e)}
+  e.innerHTML=`<span>${esc(what)} gelöscht</span><button style="background:none;border:0;color:#8ab4f8;font:inherit;font-weight:500;padding:6px 8px;cursor:pointer" id="undob">Rückgängig</button>`;e.style.display='flex';
+  clearTimeout(e._t);e._t=setTimeout(()=>{e.style.display='none'},10000);
+  $('#undob').onclick=()=>{items.forEach(x=>{if(x.c==='belege'&&PENDEL[x.o.id]){clearTimeout(PENDEL[x.o.id]);delete PENDEL[x.o.id]}put(x.c,x.o)});e.style.display='none';if($('#dlg').open)$('#dlg').close();render();toast('Wiederhergestellt.')}}
+function lostGroups(old){const oS=old.S||{},grp=[],used={};const gone=(c,id)=>!(S[c]||{})[id]&&(oS[c]||{})[id];
+  const add=(label,recs)=>{const r=recs.filter(x=>x&&!used[x.c+x.o.id]);if(!r.length)return;r.forEach(x=>used[x.c+x.o.id]=1);grp.push({label,recs:r})};
+  const pnO=pid=>pid==='ich'?'Ich':((S.personen[pid]||(oS.personen||{})[pid]||{}).name||'?');
+  const belOfO=(c,i)=>Object.values(oS.belege||{}).filter(b=>b.c===c&&b.i===i&&gone('belege',b.id)).map(o=>({c:'belege',o}));
+  const giftRecs=g=>[{c:'gesch',o:g}].concat(belOfO('gesch',g.id));
+  const anlName=a=>((S.anlaesse[a]||(oS.anlaesse||{})[a]||{}).name)||'?';
+  Object.values(oS.anlaesse||{}).filter(a=>gone('anlaesse',a.id)).forEach(a=>{const r=[{c:'anlaesse',o:a}];
+    Object.values(oS.bed||{}).filter(b=>b.anlass===a.id&&gone('bed',b.id)).forEach(b=>{r.push({c:'bed',o:b});Object.values(oS.gesch||{}).filter(g=>g.bed===b.id&&gone('gesch',g.id)).forEach(g=>r.push(...giftRecs(g)))});
+    ['aufg','buch','ausg'].forEach(c=>Object.values(oS[c]||{}).filter(x=>x.anlass===a.id&&gone(c,x.id)).forEach(x=>{r.push({c,o:x});r.push(...belOfO(c,x.id))}));
+    add('Anlass „'+a.name+'“ komplett ('+(r.length-1)+' Einträge)',r)});
+  Object.values(oS.bed||{}).filter(b=>gone('bed',b.id)).forEach(b=>{const r=[{c:'bed',o:b}],gs=Object.values(oS.gesch||{}).filter(g=>g.bed===b.id&&gone('gesch',g.id));gs.forEach(g=>r.push(...giftRecs(g)));
+    if(gone('personen',b.person))r.unshift({c:'personen',o:oS.personen[b.person]});
+    add(pnO(b.person)+' bei „'+anlName(b.anlass)+'“'+(gs.length?' mit '+gs.length+(gs.length===1?' Geschenk':' Geschenken')+': '+gs.map(g=>g.titel||'?').join(', '):''),r)});
+  Object.values(oS.gesch||{}).filter(g=>gone('gesch',g.id)).forEach(g=>{const b=S.bed[g.bed]||(oS.bed||{})[g.bed]||{};add('Geschenk „'+(g.titel||'?')+'“ für '+pnO(b.person)+' ('+anlName(b.anlass)+')',giftRecs(g))});
+  const T={aufg:'Aufgabe',buch:'Buchung',ausg:'Ausgabe'};['aufg','buch','ausg'].forEach(c=>Object.values(oS[c]||{}).filter(x=>gone(c,x.id)).forEach(x=>add(T[c]+' „'+(x.titel||'?')+'“ ('+anlName(x.anlass)+')',[{c,o:x}].concat(belOfO(c,x.id)))));
+  Object.values(oS.personen||{}).filter(p=>gone('personen',p.id)).forEach(p=>add('Person '+p.name,[{c:'personen',o:p}]));
+  Object.values(oS.laeden||{}).filter(l=>gone('laeden',l.id)).forEach(l=>add('Geschäft '+l.name,[{c:'laeden',o:l}]));
+  Object.values(oS.belege||{}).filter(b=>gone('belege',b.id)).forEach(b=>add('Beleg vom '+fd(b.date||''),[{c:'belege',o:b}]));
+  return grp}
+let RST={src:[],groups:[]};
+async function dlgRestore(){openDlg('Gelöschtes wiederherstellen','<div class="mu">Gespeicherte Stände werden geladen …</div>');const src=[];
+  try{const k=await IDB.keys();k.filter(x=>String(x).startsWith('__snap_')).forEach(x=>src.push({t:Number(String(x).slice(7)),k:'l:'+x,lbl:'auf diesem Gerät'}))}catch(e){}
+  if(mode==='drive'&&tokOk()&&fileId){try{const j=await (await gf('/drive/v3/files/'+fileId+'/revisions?pageSize=200&fields=revisions(id,modifiedTime)')).json();(j.revisions||[]).forEach(r=>src.push({t:Date.parse(r.modifiedTime),k:'d:'+r.id,lbl:'Google Drive'}))}catch(e){}}
+  src.sort((a,b)=>b.t-a.t);RST={src,groups:[]};
+  const f=t=>new Date(t).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  openDlg('Gelöschtes wiederherstellen',src.length?`<div class="mu">Einen Stand <b style="font-weight:500">vor</b> dem versehentlichen Löschen wählen. Zurück kommt nur, was seitdem gelöscht wurde – alles andere bleibt, wie es ist.</div>
+  <div class="f" style="margin-top:8px"><select id="rsel" style="flex:1">${src.map((x,i)=>`<option value="${i}">${f(x.t)} · ${x.lbl}</option>`).join('')}</select><button class="b" data-act="rchk">Prüfen</button></div><div id="rres" style="margin-top:10px"></div>`
+  :'<div>Es sind noch keine gespeicherten Stände vorhanden.</div>'+(mode!=='drive'?'<div class="mu" style="margin-top:6px">Ab jetzt merkt sich die App alle 20 Minuten einen Stand auf diesem Gerät.</div>':'<div class="mu" style="margin-top:6px">Bitte über die Einstellungen bei Google anmelden und erneut versuchen.</div>'))}
+async function rCheck(){const x=RST.src[Number($('#rsel').value)],box=$('#rres');if(!x||!box)return;box.innerHTML='<div class="mu">Wird verglichen …</div>';
+  try{let txt;if(x.k.startsWith('l:'))txt=await IDB.get(x.k.slice(2));else txt=await (await gf('/drive/v3/files/'+fileId+'/revisions/'+x.k.slice(2)+'?alt=media')).text();
+    const g=lostGroups(JSON.parse(txt));RST.groups=g;
+    box.innerHTML=g.length?`<div class="mu">Seit diesem Stand gelöscht:</div>${g.map((y,i)=>`<label class="cq" style="display:flex;margin:6px 0;align-items:flex-start"><input type="checkbox" data-rg="${i}" checked>${esc(y.label)}</label>`).join('')}<div class="f" style="justify-content:flex-end;margin-top:8px"><button class="b" data-act="rdo">Wiederherstellen</button></div>`
+      :'<div>In diesem Stand fehlt nichts, was heute gelöscht ist. Bitte einen älteren Stand wählen.</div>'}
+  catch(e){box.innerHTML='<div>Dieser Stand konnte nicht geladen werden ('+esc(e.message)+'). Bitte einen anderen wählen.</div>'}}
+function rDo(){let n=0;document.querySelectorAll('[data-rg]').forEach(c=>{if(!c.checked)return;const g=RST.groups[Number(c.dataset.rg)];if(!g)return;g.recs.forEach(x=>{put(x.c,x.o);n++})});
+  $('#dlg').close();render();toast(n?n+' Einträge wiederhergestellt.':'Nichts ausgewählt.')}
 
 /* ---------- Gemeinsam planen ---------- */
 const ME=()=>(LS.get('ab.me')||'').toLowerCase();
@@ -1034,7 +1082,7 @@ function dlgBed(id){
   openDlg(pname(b)+' – '+((S.anlaesse[b.anlass]||{}).name||''),`${wun}${gru}${bud}
   <div class="f" style="justify-content:space-between;margin:10px 0 2px"><b style="font-weight:500">Geschenke (${gs.length})</b><button class="lk" data-act="qgd" data-v="${I}">+ Geschenk</button></div>
   ${gl||'<div class="mu">Noch kein Geschenk.</div>'}
-  <div class="f" style="margin-top:16px;justify-content:space-between"><button class="d sm" data-act="delbed" data-v="${I}">${armDel===id?'Wirklich entfernen?':'Vom Anlass entfernen'}</button><button class="b" data-act="close">Fertig</button></div>`);
+  <div class="f" style="margin-top:16px;justify-content:space-between"><button class="d sm" data-act="delbed" data-v="${I}">${armDel===id?(n=>'Wirklich entfernen?'+(n?' (mit '+n+(n===1?' Geschenk)':' Geschenken)'):''))(giftsOf(id).length):'Vom Anlass entfernen'}</button><button class="b" data-act="close">Fertig</button></div>`);
 }
 function dlgP(id){
   const p=S.personen[id];if(!p)return;
@@ -1200,15 +1248,15 @@ document.addEventListener('click',ev=>{
     case 'ausg':dlgAusg(v);break;
     case 'anew':dlgAusgNew();break;
     case 'anewd':{const o=aNewMk&&aNewMk();if(o)dlgAusg(o.id);break}
-    case 'buchdel':if(arm(v)){belOf('buch',v).forEach(b=>delBeleg(b.id));drop('buch',v);d.close();render()}else dlgBuch(v);break;
-    case 'ausgdel':if(arm(v)){belOf('ausg',v).forEach(b=>delBeleg(b.id));drop('ausg',v);d.close();render()}else dlgAusg(v);break;
+    case 'buchdel':if(arm(v)){const m=undoMark();setTimeout(()=>offerUndo(m,'Buchung'),0);belOf('buch',v).forEach(b=>delBeleg(b.id));drop('buch',v);d.close();render()}else dlgBuch(v);break;
+    case 'ausgdel':if(arm(v)){const m=undoMark();setTimeout(()=>offerUndo(m,'Ausgabe'),0);belOf('ausg',v).forEach(b=>delBeleg(b.id));drop('ausg',v);d.close();render()}else dlgAusg(v);break;
     case 'bpaste':{openDlg('Bestätigungsmail einfügen',`<div class="mu">Mail öffnen, Text markieren und kopieren, dann hier einfügen.</div><textarea id="bptx" rows="8" style="width:100%;font:inherit;font-size:16px;padding:7px;border:1px solid var(--ln);border-radius:6px;margin-top:6px"></textarea><div class="f" style="justify-content:space-between;margin-top:10px"><button class="o" data-act="buch" data-v="${esc(v)}">Abbrechen</button><button class="b" data-act="bptake" data-v="${esc(v)}">Übernehmen</button></div>`);
       if(navigator.clipboard&&navigator.clipboard.readText)navigator.clipboard.readText().then(x=>{const e=$('#bptx');if(e&&!e.value&&x&&x.length>40)e.value=x}).catch(()=>{});break}
     case 'bptake':{const x=S.buch[v];if(!x)break;const r=parseBooking($('#bptx').value),o=Object.assign({},x),got=[];Object.entries(r).forEach(([k,val])=>{if(val&&(!o[k]||(k==='typ'&&!o.titel)||(k==='status')))o[k]=val,got.push(k)});
       if(o.nr&&(!o.status||o.status==='offen'))o.status='reserviert';put('buch',o);dlgBuch(v);toast(got.length?'Übernommen: '+got.length+' Angaben – bitte prüfen.':'Nichts erkannt – bitte von Hand eintragen.');break}
     case 'tshare':case 'kshare':{const tx=a==='kshare'?kasseText(cur):tripText(true);openDlg('Stand teilen',`<textarea id="sttx" rows="12" readonly style="width:100%;font:inherit;padding:7px;border:1px solid var(--ln);border-radius:6px">${esc(tx)}</textarea><div class="f" style="justify-content:flex-end;margin-top:10px"><a class="b" href="${esc(wa('',tx).replace('https://wa.me/','https://wa.me/'))}" target="_blank" rel="noopener" style="text-decoration:none">In WhatsApp teilen</a></div>`);break}
     case 'mit':dlgMit(v);break;
-    case 'mitdel':if(arm(v)){giftsOf(v).forEach(g=>drop('gesch',g.id));drop('bed',v);d.close();render()}else dlgMit(v);break;
+    case 'mitdel':if(arm(v)){const m=undoMark(),n=pname(S.bed[v]);giftsOf(v).forEach(g=>drop('gesch',g.id));drop('bed',v);d.close();render();offerUndo(m,n+' von der Reise')}else dlgMit(v);break;
     case 'mitadd':tab='cockpit';render();setTimeout(()=>{const e=$('#qp');if(e){e.scrollIntoView({block:'center'});e.focus()}},40);break;
     case 'share':dlgShare(v);break;
     case 'shinv':shareInvite(v);break;
@@ -1217,6 +1265,9 @@ document.addEventListener('click',ev=>{
     case 'leave':if(arm('leave'+v))leaveShare(v);else dlgA(v);break;
     case 'joinok':joinStart();break;
     case 'joinno':LS.del('ab.join');d.close();break;
+    case 'restore':dlgRestore();break;
+    case 'rchk':rCheck();break;
+    case 'rdo':rDo();break;
     case 'pf':pfilt=t.dataset.x;try{localStorage.setItem('ab.pf',pfilt)}catch(e){}render();break;
     case 'quick':dlgQuick(v);break;
     case 'qg':qgBack=null;dlgQG(v);break;
@@ -1254,10 +1305,10 @@ document.addEventListener('click',ev=>{
     case 'addg':{const nid=uid();put('gesch',{id:nid,bed:v,titel:'',status:'idee',plan:'',ist:'',link:'',track:''});openGift=nid;dlgBed(v);setTimeout(()=>{const x=document.querySelector('#dlg [data-f=titel]');x&&x.focus()},50);break}
     case 'sec':openSec=openSec===t.dataset.x?'':t.dataset.x;dlgBed(v);break;
     case 'gtog':openGift=openGift===v?null:v;dlgBed(S.gesch[v].bed);break;
-    case 'delg':{const g=S.gesch[v];if(arm(v))drop('gesch',v);dlgBed(g.bed);break}
-    case 'delbed':if(arm(v)){giftsOf(v).forEach(g=>drop('gesch',g.id));drop('bed',v);d.close();render()}else dlgBed(v);break;
-    case 'delp':if(arm(v)){Object.values(S.bed).filter(b=>b.person===v).forEach(b=>{giftsOf(b.id).forEach(g=>drop('gesch',g.id));drop('bed',b.id)});drop('personen',v);d.close();render()}else dlgP(v);break;
-    case 'dela':if(arm(v)){d.close();ownerDelete(v).finally(()=>{delAnlass(v);render()})}else dlgA(v);break;
+    case 'delg':{const g=S.gesch[v];if(arm(v)){const m=undoMark();drop('gesch',v);offerUndo(m,'Geschenk „'+(g.titel||'')+'“')}dlgBed(g.bed);break}
+    case 'delbed':if(arm(v)){const m=undoMark(),n=pname(S.bed[v]);giftsOf(v).forEach(g=>{belOf('gesch',g.id).forEach(b=>delBeleg(b.id));drop('gesch',g.id)});drop('bed',v);d.close();render();offerUndo(m,n+' vom Anlass')}else dlgBed(v);break;
+    case 'delp':if(arm(v)){const m=undoMark(),n=(S.personen[v]||{}).name||'';setTimeout(()=>offerUndo(m,n),0);Object.values(S.bed).filter(b=>b.person===v).forEach(b=>{giftsOf(b.id).forEach(g=>drop('gesch',g.id));drop('bed',b.id)});drop('personen',v);d.close();render()}else dlgP(v);break;
+    case 'dela':if(arm(v)){d.close();const m=undoMark(),n=(S.anlaesse[v]||{}).name||'';ownerDelete(v).finally(()=>{delAnlass(v);render();offerUndo(m,'„'+n+'“')})}else dlgA(v);break;
     case 'archq':dlgArch(v);break;
     case 'arch':{const A=S.anlaesse[v];put('anlaesse',Object.assign({},A,{arch:true}));if(cur===v){cur=null;LS.del('ab.cur')}d.close();render();break}
     case 'unarch':{const A=S.anlaesse[v];put('anlaesse',Object.assign({},A,{arch:false,archAsk:true}));cur=v;LS.set('ab.cur',v);tab='cockpit';d.close();render();break}
@@ -1269,7 +1320,7 @@ document.addEventListener('click',ev=>{
       put(c,Object.assign({},o,{schenker:s}));c==='aufg'?dlgAufg(v):dlgBed(o.bed);break}
     case 'aufg':dlgAufg(v);break;
     case 'addaufg':{const n=$('#atx').value.trim();if(!n)return;const w=$('#awer').value;put('aufg',{id:uid(),anlass:cur,titel:n,wer:w,frist:$('#afr').value,status:'offen',notiz:'',plan:'',ist:'',teil:'prozent',besorger:w,schenker:[{p:'ich',w:'100',bez:false}]});render();break}
-    case 'delaufg':if(arm(v)){drop('aufg',v);d.close();render()}else dlgAufg(v);break;
+    case 'delaufg':if(arm(v)){const m=undoMark(),n=(S.aufg[v]||{}).titel||'';drop('aufg',v);d.close();render();offerUndo(m,'Aufgabe „'+n+'“')}else dlgAufg(v);break;
     case 'stand':dlgStand();break;
     case 'cpst':{const x=$('#sttx');(navigator.clipboard?navigator.clipboard.writeText(x.value):Promise.reject()).then(()=>t.textContent='Kopiert ✓').catch(()=>{x.select();t.textContent='Markiert – bitte kopieren'});break}
     case 'ausgl':posten().filter(x=>x.wer===v&&!x.bez).forEach(x=>{const o=norm(S[x.c][x.g.id]);put(x.c,Object.assign({},o,{schenker:o.schenker.map((s,j)=>j===x.i?Object.assign({},s,{bez:true}):s)}))});render();break;
